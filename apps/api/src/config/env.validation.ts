@@ -1,12 +1,85 @@
-import { plainToInstance, Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, IsUrl, Min, validateSync } from 'class-validator';
+import { plainToInstance, Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Max,
+  Min,
+  Validate,
+  validateSync,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
+} from 'class-validator';
+import { parseLlmProviders } from '../llm/llm-providers';
+import { MAX_QUOTA_VALUE, parseQuotaOverrides } from '../quota/quota-limits';
+
+@ValidatorConstraint({ name: 'quotaOverrides', async: false })
+class QuotaOverridesConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    try {
+      parseQuotaOverrides(String(value));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  defaultMessage(): string {
+    return 'QUOTA_OVERRIDES must be a JSON object {"provider:model:metric": integer} that only lowers known default limits (not app:*:REQUESTS)';
+  }
+}
+
+@ValidatorConstraint({ name: 'llmProviders', async: false })
+class LlmProvidersConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    try {
+      parseLlmProviders(String(value));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  defaultMessage(): string {
+    return 'LLM_PROVIDERS must be a comma-separated list of groq, gemini, openrouter';
+  }
+}
+
+/** Trims strings: a CRLF `.env` written on Windows leaves a trailing `\r` in values. */
+function trimString({ value }: { value: unknown }): unknown {
+  return typeof value === 'string' ? value.trim() : value;
+}
+
+/** `https://app.example/` and `https://app.example` must match CORS' exact-origin comparison. */
+function toOrigin({ value }: { value: unknown }): unknown {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  try {
+    return new URL(value.trim()).origin;
+  } catch {
+    return value; // left as is: IsUrl reports it
+  }
+}
+
+/** Env values are strings: only "true" and "false" are accepted for booleans. */
+function toBoolean({ value }: { value: unknown }): unknown {
+  return value === 'true' ? true : value === 'false' ? false : value;
+}
 
 export class EnvironmentVariables {
+  @IsOptional()
+  @IsString()
+  NODE_ENV?: string;
+
   @Type(() => Number)
   @IsInt()
   @Min(1)
   PORT: number = 3001;
 
+  @Transform(toOrigin)
   @IsUrl({ require_tld: false })
   WEB_ORIGIN!: string;
 
@@ -18,25 +91,65 @@ export class EnvironmentVariables {
   @Min(1)
   RATE_LIMIT_PER_IP_PER_HOUR: number = 30;
 
+  /**
+   * Proxies in front of the API whose X-Forwarded-For is trusted. 0 = none (the safe default).
+   * Dokploy behind Traefik: 1. Cloudflare + Traefik: 2.
+   */
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  TRUST_PROXY_HOPS: number = 0;
+
   @IsOptional()
+  @Transform(trimString)
   @IsString()
   GROQ_API_KEY?: string;
 
   @IsOptional()
+  @Transform(trimString)
   @IsString()
   GEMINI_API_KEY?: string;
 
   @IsOptional()
+  @Transform(trimString)
   @IsString()
   OPENROUTER_API_KEY?: string;
 
   @IsOptional()
-  @IsString()
-  GITHUB_MODELS_TOKEN?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_QUOTA_VALUE)
+  APP_REQUESTS_PER_DAY?: number;
+
+  @IsOptional()
+  @Validate(QuotaOverridesConstraint)
+  QUOTA_OVERRIDES?: string;
+
+  /** Order of this list is the fallback order. */
+  @Validate(LlmProvidersConstraint)
+  LLM_PROVIDERS: string = 'groq,gemini,openrouter';
+
+  /** Checks at boot that OpenRouter models cost 0/0. Off by default in tests (no network). */
+  @Transform(toBoolean)
+  @IsBoolean()
+  LLM_VERIFY_FREE_MODELS: boolean = process.env.NODE_ENV !== 'test';
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1000)
+  LLM_TIMEOUT_MS: number = 30_000;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(4096)
+  LLM_MAX_TOKENS: number = 600;
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {
-  const validated = plainToInstance(EnvironmentVariables, config, {
+  const validated = plainToInstance(EnvironmentVariables, withoutEmptyValues(config), {
     enableImplicitConversion: false,
   });
   const errors = validateSync(validated, { skipMissingProperties: false });
@@ -44,4 +157,9 @@ export function validateEnv(config: Record<string, unknown>): EnvironmentVariabl
     throw new Error(`Invalid environment variables:\n${errors.map((e) => e.toString()).join('')}`);
   }
   return validated;
+}
+
+/** `.env.example` ships blank values: a blank variable means "not set". */
+function withoutEmptyValues(config: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(config).filter(([, value]) => value !== ''));
 }
