@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { normalizeClientIp } from './common/client-tracker';
 import { type EnvironmentVariables, validateEnv } from './config/env.validation';
+import { ConversationController } from './conversation/conversation.controller';
+import { ConversationModule } from './conversation/conversation.module';
 import { HealthModule } from './health/health.module';
 import { LlmModule } from './llm/llm.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -20,13 +23,26 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
     }),
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService<EnvironmentVariables, true>) => [
-        { ttl: ONE_HOUR_MS, limit: config.get('RATE_LIMIT_PER_IP_PER_HOUR', { infer: true }) },
-      ],
+      useFactory: (config: ConfigService<EnvironmentVariables, true>) => ({
+        // IPv6 clients are grouped by /64 so rotating addresses inside a prefix does not evade limits.
+        getTracker: (req: Record<string, unknown>) =>
+          normalizeClientIp(req.ip as string | undefined),
+        throttlers: [
+          { ttl: ONE_HOUR_MS, limit: config.get('RATE_LIMIT_PER_IP_PER_HOUR', { infer: true }) },
+          // Stricter bucket that only counts the chat route; the global one still applies to it too.
+          {
+            name: 'chat',
+            ttl: ONE_HOUR_MS,
+            limit: config.get('CHAT_RATE_LIMIT_PER_HOUR', { infer: true }),
+            skipIf: (context) => context.getClass() !== ConversationController,
+          },
+        ],
+      }),
     }),
     PrismaModule,
     QuotaModule,
     LlmModule,
+    ConversationModule,
     HealthModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
