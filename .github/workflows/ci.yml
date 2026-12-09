@@ -16,8 +16,22 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
-      # Valores ficticios solo para pasar la validacion de entorno. Sin secretos.
+      # Credenciales del Postgres efimero del job. Sin secretos.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       WEB_ORIGIN: http://localhost:3000
     steps:
@@ -32,6 +46,9 @@ jobs:
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
       - run: npm ci
+      - name: Apply database migrations
+        run: npx prisma migrate deploy
+        working-directory: apps/api
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
