@@ -1,0 +1,114 @@
+import { BadRequestException, type ArgumentsHost, Logger, NotFoundException } from '@nestjs/common';
+import { AllProvidersExhaustedError } from '../llm/llm.errors';
+import { AllExceptionsFilter } from './all-exceptions.filter';
+
+function buildHost(headersSent = false): {
+  host: ArgumentsHost;
+  status: jest.Mock;
+  json: jest.Mock;
+  setHeader: jest.Mock;
+  end: jest.Mock;
+} {
+  const end = jest.fn();
+  const setHeader = jest.fn();
+  const json = jest.fn();
+  const status = jest.fn().mockReturnValue({ json });
+  const host = {
+    switchToHttp: () => ({
+      getRequest: () => ({ headers: { 'x-request-id': 'req-1' } }),
+      getResponse: () => ({ status, setHeader, end, headersSent }),
+    }),
+  } as unknown as ArgumentsHost;
+  return { host, status, json, setHeader, end };
+}
+
+describe('AllExceptionsFilter', () => {
+  const filter = new AllExceptionsFilter();
+
+  it('uses the status and string message of an HttpException', () => {
+    const { host, status, json } = buildHost();
+
+    filter.catch(new NotFoundException('Nothing here'), host);
+
+    expect(status).toHaveBeenCalledWith(404);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+      message: 'Nothing here',
+      requestId: 'req-1',
+    });
+  });
+
+  it('joins an array of validation messages', () => {
+    const { host, json } = buildHost();
+
+    filter.catch(new BadRequestException(['a must be a string', 'b must be an int']), host);
+
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 400,
+        code: 'BAD_REQUEST',
+        message: 'a must be a string; b must be an int',
+      }),
+    );
+  });
+
+  it('hides the details of unexpected errors behind a generic 500', () => {
+    const { host, status, json } = buildHost();
+
+    filter.catch(new Error('secret db password leaked'), host);
+
+    expect(status).toHaveBeenCalledWith(500);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Internal server error',
+      requestId: 'req-1',
+    });
+  });
+
+  it('maps AllProvidersExhaustedError to 429 QUOTA_EXHAUSTED with Retry-After', () => {
+    const { host, status, json, setHeader } = buildHost();
+
+    filter.catch(new AllProvidersExhaustedError(120), host);
+
+    expect(status).toHaveBeenCalledWith(429);
+    expect(setHeader).toHaveBeenCalledWith('Retry-After', '120');
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 429,
+      code: 'QUOTA_EXHAUSTED',
+      message: expect.stringContaining('quota'),
+      requestId: 'req-1',
+    });
+  });
+
+  it('ends the response without writing JSON when headers were already sent', () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const { host, status, json, end } = buildHost(true);
+
+    filter.catch(new Error('boom'), host);
+
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(status).not.toHaveBeenCalled();
+    expect(json).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('logs name, code and message of an error but never its meta', () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const { host } = buildHost();
+    const prismaLike = Object.assign(new Error('Unique constraint failed'), {
+      name: 'PrismaClientKnownRequestError',
+      code: 'P2002',
+      meta: { target: 'secret@example.com' },
+    });
+
+    filter.catch(prismaLike, host);
+
+    const logged = String(error.mock.calls[0]?.[0]);
+    expect(logged).toContain('PrismaClientKnownRequestError code=P2002: Unique constraint failed');
+    expect(logged).not.toContain('secret@example.com');
+    error.mockRestore();
+  });
+});
