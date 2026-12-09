@@ -6,6 +6,9 @@ import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import { requestIdMiddleware } from './common/request-id.middleware';
 import type { EnvironmentVariables } from './config/env.validation';
 
+/** A chat turn is at most ~8 KB (12 x 600 chars + 500), so 16 KB leaves room for JSON overhead. */
+const MAX_JSON_BODY = '16kb';
+
 export function configureApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
 
@@ -13,6 +16,7 @@ export function configureApp(app: NestExpressApplication): void {
   // 0 ignores X-Forwarded-For (spoofable); N trusts exactly N proxy hops in front of the API.
   app.set('trust proxy', config.get('TRUST_PROXY_HOPS', { infer: true }));
   app.setGlobalPrefix('api');
+  app.useBodyParser('json', { limit: MAX_JSON_BODY });
   app.use(helmet());
   app.enableCors({ origin: config.get('WEB_ORIGIN', { infer: true }) });
   app.useGlobalPipes(

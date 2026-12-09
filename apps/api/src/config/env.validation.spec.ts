@@ -15,6 +15,19 @@ describe('validateEnv', () => {
     expect(env.LLM_TIMEOUT_MS).toBe(30_000);
     expect(env.LLM_MAX_TOKENS).toBe(600);
     expect(env.TRUST_PROXY_HOPS).toBe(0);
+    expect(env.CHAT_RATE_LIMIT_PER_HOUR).toBe(20);
+    expect(env.CHAT_MAX_CONCURRENT).toBe(10);
+  });
+
+  it('parses CHAT_RATE_LIMIT_PER_HOUR and CHAT_MAX_CONCURRENT', () => {
+    const env = validateEnv({
+      ...validEnv,
+      CHAT_RATE_LIMIT_PER_HOUR: '5',
+      CHAT_MAX_CONCURRENT: '3',
+    });
+
+    expect(env.CHAT_RATE_LIMIT_PER_HOUR).toBe(5);
+    expect(env.CHAT_MAX_CONCURRENT).toBe(3);
   });
 
   it('parses TRUST_PROXY_HOPS', () => {
@@ -95,6 +108,9 @@ describe('validateEnv', () => {
     ['QUOTA_OVERRIDES unknown key', { ...validEnv, QUOTA_OVERRIDES: '{"groq:m:TOKENS":1}' }],
     ['QUOTA_OVERRIDES app cap', { ...validEnv, QUOTA_OVERRIDES: '{"app:*:REQUESTS":1}' }],
     ['APP_REQUESTS_PER_DAY above 2e9', { ...validEnv, APP_REQUESTS_PER_DAY: '2000000001' }],
+    ['CHAT_RATE_LIMIT_PER_HOUR below 1', { ...validEnv, CHAT_RATE_LIMIT_PER_HOUR: '0' }],
+    ['CHAT_MAX_CONCURRENT below 1', { ...validEnv, CHAT_MAX_CONCURRENT: '0' }],
+    ['CHAT_MAX_CONCURRENT not a number', { ...validEnv, CHAT_MAX_CONCURRENT: 'many' }],
     ['TRUST_PROXY_HOPS above 5', { ...validEnv, TRUST_PROXY_HOPS: '6' }],
     ['negative TRUST_PROXY_HOPS', { ...validEnv, TRUST_PROXY_HOPS: '-1' }],
   ])('rejects %s', (_name, env) => {

@@ -91,6 +91,18 @@ export class EnvironmentVariables {
   @Min(1)
   RATE_LIMIT_PER_IP_PER_HOUR: number = 30;
 
+  /** Stricter per-IP limit for POST /api/chat, on top of the global one. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  CHAT_RATE_LIMIT_PER_HOUR: number = 20;
+
+  /** Chats streaming at the same time, across all clients (each client also gets only one). */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  CHAT_MAX_CONCURRENT: number = 10;
+
   /**
    * Proxies in front of the API whose X-Forwarded-For is trusted. 0 = none (the safe default).
    * Dokploy behind Traefik: 1. Cloudflare + Traefik: 2.
