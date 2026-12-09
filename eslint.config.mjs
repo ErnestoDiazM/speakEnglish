@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 
 /** Base flat config reusable by workspaces (e.g. apps/web can spread it). */
 export const baseConfig = tseslint.config(
-  { ignores: ['**/dist/**', '**/.next/**', '**/coverage/**', '**/node_modules/**', '**/.turbo/**'] },
+  { ignores: ['**/dist/**', '**/.next/**', '**/coverage/**', '**/node_modules/**', '**/.turbo/**', '**/generated/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

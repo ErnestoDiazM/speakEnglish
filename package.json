@@ -9,6 +9,9 @@
   "engines": {
     "node": ">=24"
   },
+  "overrides": {
+    "effect": "3.22.6"
+  },
   "packageManager": "npm@11.12.1",
   "scripts": {
     "dev": "turbo run dev",

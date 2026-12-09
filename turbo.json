@@ -1,17 +1,23 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "globalPassThroughEnv": ["DATABASE_URL", "QUOTA_OVERRIDES"],
   "tasks": {
+    "generate": {
+      "outputs": ["src/generated/**"]
+    },
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["generate", "^build"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "typecheck": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["generate", "^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["generate", "^build"]
     },
-    "lint": {},
+    "lint": {
+      "dependsOn": ["generate"]
+    },
     "dev": {
       "cache": false,
       "persistent": true
