@@ -1,0 +1,8 @@
+# Normaliza finales de línea a LF en el repo (evita diffs ruidosos entre Windows y Linux/CI)
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.gif binary
+*.ico binary

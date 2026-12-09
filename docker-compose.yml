@@ -1,0 +1,21 @@
+# Solo desarrollo local. En produccion la base es un servicio de Dokploy (ver ADR 0004).
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: speak
+      POSTGRES_PASSWORD: speak
+      POSTGRES_DB: speak_english
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U speak -d speak_english"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

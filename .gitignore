@@ -1,0 +1,48 @@
+# Dependencias
+node_modules/
+
+# Build y generados
+dist/
+/build/
+coverage/
+*.tsbuildinfo
+.turbo/
+next-env.d.ts
+.next/
+
+# Secretos (solo .env.example se versiona)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Datos locales
+*.db
+*.sqlite
+*.sqlite3
+/data/
+/uploads/
+*.webm
+*.wav
+*.mp3
+!tests/fixtures/**
+
+# Logs
+/logs/
+*.log
+npm-debug.log*
+
+# Sistema y editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Herramientas de IA y notas personales (no son parte del proyecto)
+.claude/
+CLAUDE.md
+AGENTS.md
+docs/github-buenas-practicas.md
