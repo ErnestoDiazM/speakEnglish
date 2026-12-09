@@ -4,7 +4,9 @@ const config: Config = {
   moduleFileExtensions: ['js', 'json', 'ts'],
   rootDir: '..',
   roots: ['<rootDir>/test'],
-  testRegex: '.*\\.e2e-spec\\.ts$',
+  testRegex: '.*\\.(e2e|int)-spec\\.ts$',
+  // Prisma's generated client imports siblings with a .js suffix.
+  moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
   transform: { '^.+\\.ts$': 'ts-jest' },
   setupFiles: ['<rootDir>/test/setup-network.ts', '<rootDir>/test/setup-env.ts'],
   testEnvironment: 'node',

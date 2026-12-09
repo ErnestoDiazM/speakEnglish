@@ -5,6 +5,8 @@ const config: Config = {
   rootDir: '.',
   roots: ['<rootDir>/src'],
   testRegex: '.*\\.spec\\.ts$',
+  // Prisma's generated client imports siblings with a .js suffix.
+  moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
   transform: { '^.+\\.ts$': 'ts-jest' },
   setupFiles: ['<rootDir>/test/setup-network.ts'],
   testEnvironment: 'node',
