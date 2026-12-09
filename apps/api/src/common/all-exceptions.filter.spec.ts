@@ -112,3 +112,34 @@ describe('AllExceptionsFilter', () => {
     error.mockRestore();
   });
 });
+
+describe('AllExceptionsFilter with middleware (http-errors) exceptions', () => {
+  const filter = new AllExceptionsFilter();
+
+  it('maps an exposed 4xx error such as body-parser 413 to its status and code', () => {
+    const { host, status, json } = buildHost();
+    const tooLarge = Object.assign(new Error('request entity too large'), {
+      status: 413,
+      expose: true,
+    });
+
+    filter.catch(tooLarge, host);
+
+    expect(status).toHaveBeenCalledWith(413);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 413, code: 'PAYLOAD_TOO_LARGE' }),
+    );
+  });
+
+  it('keeps answering 500 for unexposed errors that carry a status', () => {
+    const { host, status, json } = buildHost();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    filter.catch(Object.assign(new Error('internal'), { status: 400 }), host);
+
+    expect(status).toHaveBeenCalledWith(500);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Internal server error' }),
+    );
+  });
+});
