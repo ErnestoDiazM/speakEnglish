@@ -9,11 +9,12 @@ import {
 import type { ErrorResponse } from '@speak/shared';
 import type { Request, Response } from 'express';
 import { AllProvidersExhaustedError } from '../llm/llm.errors';
+import { describeError } from './safe-error-description';
 import { REQUEST_ID_HEADER } from './request-id.middleware';
 
 const INTERNAL_ERROR_MESSAGE = 'Internal server error';
-const QUOTA_EXHAUSTED_CODE = 'QUOTA_EXHAUSTED';
-const QUOTA_EXHAUSTED_MESSAGE = "Today's free quota is used up. Please try again later.";
+export const QUOTA_EXHAUSTED_CODE = 'QUOTA_EXHAUSTED';
+export const QUOTA_EXHAUSTED_MESSAGE = "Today's free quota is used up. Please try again later.";
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -26,7 +27,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const statusCode = this.resolveStatus(exception);
     if (response.headersSent) {
-      this.logger.error(`headers already sent, ending response: ${this.describe(exception)}`);
+      this.logger.error(`headers already sent, ending response: ${describeError(exception)}`);
       response.end();
       return;
     }
@@ -41,28 +42,29 @@ export class AllExceptionsFilter implements ExceptionFilter {
     };
 
     if (statusCode >= HttpStatus.INTERNAL_SERVER_ERROR) {
-      this.logger.error(`${body.requestId} ${this.describe(exception)}`);
+      this.logger.error(`${body.requestId} ${describeError(exception)}`);
     }
     response.status(statusCode).json(body);
-  }
-
-  /** Name, code and message only: never `meta` (Prisma puts query parameters, i.e. user data, there). */
-  private describe(exception: unknown): string {
-    if (!(exception instanceof Error)) {
-      return 'non-error exception';
-    }
-    const code = (exception as { code?: unknown }).code;
-    const codePart = typeof code === 'string' ? ` code=${code}` : '';
-    return `${exception.name}${codePart}: ${exception.message}`;
   }
 
   private resolveStatus(exception: unknown): number {
     if (exception instanceof AllProvidersExhaustedError) {
       return HttpStatus.TOO_MANY_REQUESTS;
     }
-    return exception instanceof HttpException
-      ? exception.getStatus()
-      : HttpStatus.INTERNAL_SERVER_ERROR;
+    if (exception instanceof HttpException) {
+      return exception.getStatus();
+    }
+    return this.clientErrorStatus(exception) ?? HttpStatus.INTERNAL_SERVER_ERROR;
+  }
+
+  /**
+   * Middleware errors (body-parser's 413 for an oversized body, 400 for malformed JSON) are not
+   * HttpExceptions: they are http-errors objects flagged `expose` with a 4xx `status`.
+   */
+  private clientErrorStatus(exception: unknown): number | undefined {
+    const { status, expose } = (exception ?? {}) as { status?: unknown; expose?: unknown };
+    const isClientError = typeof status === 'number' && status >= 400 && status < 500;
+    return isClientError && expose === true ? status : undefined;
   }
 
   private resolveCode(exception: unknown, statusCode: number): string {
@@ -76,7 +78,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return QUOTA_EXHAUSTED_MESSAGE;
     }
     if (!(exception instanceof HttpException)) {
-      return INTERNAL_ERROR_MESSAGE;
+      return this.clientErrorStatus(exception) && exception instanceof Error
+        ? exception.message
+        : INTERNAL_ERROR_MESSAGE;
     }
     const payload = exception.getResponse();
     if (typeof payload === 'string') {
