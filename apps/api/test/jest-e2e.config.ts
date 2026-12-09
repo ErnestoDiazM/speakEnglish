@@ -9,6 +9,7 @@ const config: Config = {
   moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
   transform: { '^.+\\.ts$': 'ts-jest' },
   setupFiles: ['<rootDir>/test/setup-network.ts', '<rootDir>/test/setup-env.ts'],
+  setupFilesAfterEnv: ['<rootDir>/test/teardown-network.ts'],
   testEnvironment: 'node',
 };
 

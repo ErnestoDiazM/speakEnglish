@@ -43,10 +43,12 @@ describe('FreeModelVerifier', () => {
     ['without a prompt price', catalog({ completion: '0' })],
     ['missing from the catalog', catalog({ prompt: '0', completion: '0' }, 'other/model:free')],
   ])('excludes a model that is %s (fail closed)', async (_name, body) => {
-    nock('https://openrouter.ai').get('/api/v1/models').reply(200, body);
+    const scope = nock('https://openrouter.ai').get('/api/v1/models').reply(200, body);
 
     const chain = await verifier.retainVerifiedFree(DEFAULT_CHAIN, 1000);
 
+    // The catalog must really be read: exclusion alone would also happen on a fetch failure.
+    expect(scope.isDone()).toBe(true);
     expect(openrouterOf(chain)).toBe(0);
     expect(chain).toHaveLength(DEFAULT_CHAIN.length - 1);
   });
@@ -60,10 +62,11 @@ describe('FreeModelVerifier', () => {
   });
 
   it.each([500, 404])('excludes OpenRouter models when the catalog answers %s', async (status) => {
-    nock('https://openrouter.ai').get('/api/v1/models').reply(status, {});
+    const scope = nock('https://openrouter.ai').get('/api/v1/models').reply(status, {});
 
     const chain = await verifier.retainVerifiedFree(DEFAULT_CHAIN, 1000);
 
+    expect(scope.isDone()).toBe(true);
     expect(openrouterOf(chain)).toBe(0);
   });
 
