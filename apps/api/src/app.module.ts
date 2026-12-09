@@ -1,10 +1,12 @@
-import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { RequestIdMiddleware } from './common/request-id.middleware';
 import { type EnvironmentVariables, validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
+import { LlmModule } from './llm/llm.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { QuotaModule } from './quota/quota.module';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -22,12 +24,11 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
         { ttl: ONE_HOUR_MS, limit: config.get('RATE_LIMIT_PER_IP_PER_HOUR', { infer: true }) },
       ],
     }),
+    PrismaModule,
+    QuotaModule,
+    LlmModule,
     HealthModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestIdMiddleware).forRoutes('*path');
-  }
-}
+export class AppModule {}
