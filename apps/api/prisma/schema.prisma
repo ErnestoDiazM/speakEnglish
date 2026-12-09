@@ -1,0 +1,23 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model QuotaUsage {
+  id         Int      @id @default(autoincrement())
+  provider   String
+  model      String
+  metric     String
+  day        DateTime @db.Date
+  reserved   Int      @default(0)
+  consumed   Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([provider, model, metric, day])
+  @@map("quota_usage")
+}

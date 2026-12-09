@@ -6,6 +6,7 @@ dist/
 /build/
 coverage/
 *.tsbuildinfo
+/apps/api/src/generated/
 .turbo/
 next-env.d.ts
 .next/
