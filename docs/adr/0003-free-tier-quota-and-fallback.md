@@ -9,17 +9,21 @@ the app must never exceed any provider's daily free quota. Free limits change wi
 
 ## Decision
 - **Providers (free tiers only, no billing configured, no payment method on any account):**
-  Groq, Google AI Studio (Gemini free tier), OpenRouter (`:free` models only), GitHub Models.
+  Groq, Google AI Studio (Gemini free tier), OpenRouter (`:free` models only, verified with zero
+  pricing at startup). GitHub Models was retired in July 2026 and is not used.
   All are called through the official OpenAI SDK with a configurable `baseURL`.
-- **Own daily budget per provider and metric** (requests, tokens, audio seconds), configured by
-  environment variables at about 80 % of the real free limit.
+- **Own daily budget per provider, model and metric** (requests, tokens, audio seconds): Groq
+  limits each model separately. Defaults live in code at about 80 % of the free limit, with an
+  optional `QUOTA_OVERRIDES` environment variable. Published free limits are incomplete, so the
+  real limits shown in each provider console must be checked before deploying.
 - **Reserve before calling:** `QuotaService.reserve()` atomically increments usage in PostgreSQL
   only if it stays within budget; `settle()` adjusts with the real usage after the response.
   If the reservation fails, the call is not made. If the database is unavailable, access fails closed.
 - **Provider signals:** rate-limit headers and HTTP 429 mark a provider as exhausted until its reset.
 - **Day boundary per provider:** each provider defines its own reset time zone; it is not global.
 - **Fallback chains:**
-  - Chat: Groq → Gemini → OpenRouter `:free` → GitHub Models.
+  - Chat: Groq `openai/gpt-oss-20b` → Groq `openai/gpt-oss-120b` → Gemini Flash-Lite →
+    OpenRouter `:free`.
   - Speech to text: Groq Whisper → Gemini (audio input) → browser Web Speech API.
   - Text to speech: browser `speechSynthesis` (no quota).
   - All exhausted: a friendly "today's free quota is used up" response with `Retry-After`.
