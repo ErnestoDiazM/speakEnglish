@@ -72,5 +72,7 @@ jobs:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
           push: false
+          # El Dockerfile de web exige NEXT_PUBLIC_API_URL; aqui solo se valida el build (placeholder).
+          build-args: ${{ matrix.app == 'web' && 'NEXT_PUBLIC_API_URL=https://api.example.com' || '' }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
