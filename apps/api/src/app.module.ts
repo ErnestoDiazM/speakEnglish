@@ -7,6 +7,8 @@ import { type EnvironmentVariables, validateEnv } from './config/env.validation'
 import { ConversationController } from './conversation/conversation.controller';
 import { ConversationModule } from './conversation/conversation.module';
 import { HealthModule } from './health/health.module';
+import { HintController } from './hint/hint.controller';
+import { HintModule } from './hint/hint.module';
 import { LlmModule } from './llm/llm.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { QuotaModule } from './quota/quota.module';
@@ -39,6 +41,12 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
             skipIf: (context) => context.getClass() !== ConversationController,
           },
           {
+            name: 'hint',
+            ttl: ONE_HOUR_MS,
+            limit: config.get('HINT_RATE_LIMIT_PER_HOUR', { infer: true }),
+            skipIf: (context) => context.getClass() !== HintController,
+          },
+          {
             name: 'transcribe',
             ttl: ONE_HOUR_MS,
             limit: config.get('TRANSCRIBE_RATE_LIMIT_PER_HOUR', { infer: true }),
@@ -51,6 +59,7 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
     QuotaModule,
     LlmModule,
     ConversationModule,
+    HintModule,
     SpeechModule,
     HealthModule,
   ],

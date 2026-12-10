@@ -18,7 +18,11 @@ export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix('api');
   app.useBodyParser('json', { limit: MAX_JSON_BODY });
   app.use(helmet());
-  app.enableCors({ origin: config.get('WEB_ORIGIN', { infer: true }) });
+  // Retry-After is not a CORS-safelisted header: the web app needs it to tell when quota returns.
+  app.enableCors({
+    origin: config.get('WEB_ORIGIN', { infer: true }),
+    exposedHeaders: ['Retry-After'],
+  });
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
