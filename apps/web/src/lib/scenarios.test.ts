@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { LEVELS, SCENARIOS } from '@speak/shared';
 import { describe, expect, it } from 'vitest';
-import { LEVEL_INFO, SCENARIO_INFO, parseLevel, parseScenario, practiceHref } from './scenarios';
+import {
+  LEVEL_INFO,
+  SCENARIO_INFO,
+  homeHref,
+  parseLevel,
+  parseScenario,
+  practiceHref,
+} from './scenarios';
 
 /** persona del prompt de la API por escenario, leida del archivo fuente. */
 function apiPersonas(): Record<string, string> {
@@ -46,5 +53,23 @@ describe('parseScenario / parseLevel / practiceHref', () => {
 
   it('arma la ruta de practica', () => {
     expect(practiceHref('small-talk', 'B1')).toBe('/practica?escenario=small-talk&nivel=B1');
+  });
+
+  it('con demo agrega modo=demo; demo false o ausente no lo agrega', () => {
+    expect(practiceHref('restaurant', 'A2', { demo: true })).toBe(
+      '/practica?escenario=restaurant&nivel=A2&modo=demo',
+    );
+    expect(practiceHref('restaurant', 'A2', { demo: false })).toBe(
+      '/practica?escenario=restaurant&nivel=A2',
+    );
+    expect(practiceHref('restaurant', 'A2', {})).toBe('/practica?escenario=restaurant&nivel=A2');
+  });
+
+  it('el inicio conserva situacion y nivel y se puede leer de vuelta', () => {
+    const href = homeHref('tech-meeting', 'C1');
+    expect(href).toBe('/?escenario=tech-meeting&nivel=C1');
+    const params = new URL(href, 'http://x').searchParams;
+    expect(parseScenario(params.get('escenario'))).toBe('tech-meeting');
+    expect(parseLevel(params.get('nivel'))).toBe('C1');
   });
 });

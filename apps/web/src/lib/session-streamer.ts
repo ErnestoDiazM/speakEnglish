@@ -6,7 +6,7 @@ interface SessionStreamerDeps {
   create: (request: CreateSessionRequest, signal: AbortSignal) => Promise<SessionCredentials>;
   stream: (
     request: ChatRequest,
-    session: SessionCredentials,
+    session: SessionCredentials | null,
     signal: AbortSignal,
   ) => AsyncIterable<WebTutorEvent>;
   /** Borra la sesion en el servidor (DELETE con su token). */
@@ -31,9 +31,18 @@ const isDeadSession = (error: unknown): error is ApiError =>
   error instanceof ApiError &&
   (error.code === 'SESSION_NOT_FOUND' || error.code === 'SESSION_CLOSED');
 
+interface SessionStreamerOptions {
+  /**
+   * El alumno activo guardar sus frases. Con `false` nunca se crea sesion: cada peticion va con
+   * `session = null` y el servidor responde sin registrar nada.
+   */
+  persist: boolean;
+}
+
 /**
  * Sesion perezosa en memoria (nunca en storage) alrededor del chat en vivo.
  *
+ * - Con `persist = false` no hay sesion en ningun momento (ver SessionStreamerOptions).
  * - Se crea en el primer envio real, con el escenario y nivel de esa peticion.
  * - Si una sesion que ya existia responde SESSION_NOT_FOUND antes de emitir nada (p. ej. caduco),
  *   se crea otra y se reintenta una sola vez con la misma peticion: el texto del alumno no se pierde.
@@ -41,13 +50,20 @@ const isDeadSession = (error: unknown): error is ApiError =>
  * - Tras SESSION_NOT_FOUND o SESSION_CLOSED definitivos se descarta, y el "Reintentar" de la UI
  *   abre una sesion nueva.
  */
-export function createSessionStreamer(deps: SessionStreamerDeps): SessionStreamer {
+export function createSessionStreamer(
+  deps: SessionStreamerDeps,
+  { persist }: SessionStreamerOptions,
+): SessionStreamer {
   let current: SessionCredentials | null = null;
 
   async function* stream(
     request: ChatRequest,
     signal: AbortSignal,
   ): AsyncGenerator<WebTutorEvent, void, void> {
+    if (!persist) {
+      yield* deps.stream(request, null, signal);
+      return;
+    }
     let retried = false;
     for (;;) {
       const reused = current !== null;

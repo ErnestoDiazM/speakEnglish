@@ -68,22 +68,25 @@ export function parseTutorEvent(message: SseMessage): WebTutorEvent | null {
 
 /**
  * POST /api/chat y lectura del stream SSE. La sesion va en el cuerpo (`sessionId`) y el token en
- * la cabecera X-Session-Token. Un fallo antes del primer evento lanza ApiError
+ * la cabecera X-Session-Token. Con `session = null` (el alumno no activo guardar sus frases) no
+ * se envia ni lo uno ni lo otro: la API responde sin registrar nada. Un fallo antes del primer evento lanza ApiError
  * (HTTP 4xx/5xx); un corte despues lanza ApiError STREAM_INTERRUPTED. El `error` event del
  * servidor se entrega como evento. Termina tras `done` o `error`.
  */
 export async function* streamChat(
   request: ChatRequest,
-  session: SessionCredentials,
+  session: SessionCredentials | null,
   signal: AbortSignal,
   deps?: ApiDeps,
 ): AsyncGenerator<WebTutorEvent, void, void> {
   const response = await postJson(
     '/api/chat',
-    { ...request, sessionId: session.sessionId },
+    session ? { ...request, sessionId: session.sessionId } : request,
     signal,
     deps,
-    { Accept: 'text/event-stream', [SESSION_TOKEN_HEADER]: session.token },
+    session
+      ? { Accept: 'text/event-stream', [SESSION_TOKEN_HEADER]: session.token }
+      : { Accept: 'text/event-stream' },
   );
   if (!response.body) throw new ApiError(0, 'STREAM_INTERRUPTED');
 

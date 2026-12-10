@@ -80,6 +80,16 @@ export function parseLevel(value: unknown): Level | null {
   return LEVELS.find((level) => level === value) ?? null;
 }
 
-export function practiceHref(scenario: Scenario, level: Level): string {
-  return `/practica?escenario=${scenario}&nivel=${level}`;
+/** Ruta de practica. Con `demo` abre la charla de ejemplo (guion local, no llama a la API). */
+export function practiceHref(
+  scenario: Scenario,
+  level: Level,
+  { demo = false }: { demo?: boolean } = {},
+): string {
+  return `/practica?escenario=${scenario}&nivel=${level}${demo ? '&modo=demo' : ''}`;
+}
+
+/** Inicio con la situacion y el nivel ya elegidos (p. ej. al volver por falta de consentimiento). */
+export function homeHref(scenario: Scenario, level: Level): string {
+  return `/?escenario=${scenario}&nivel=${level}`;
 }

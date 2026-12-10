@@ -78,6 +78,20 @@ describe('streamChat', () => {
     expect(calls[0]?.init.credentials).toBeUndefined();
   });
 
+  it('sin sesion (null) no envia sessionId ni la cabecera del token', async () => {
+    const { fetch, calls } = mockFetch(sseResponse([frame('done', {})]));
+    const events = await collect(
+      streamChat(request, null, new AbortController().signal, { fetch, baseUrl: 'http://api' }),
+    );
+    expect(events).toEqual([{ type: 'done' }]);
+    const body = JSON.parse(String(calls[0]?.init.body)) as Record<string, unknown>;
+    expect(body).toEqual(request);
+    expect(body).not.toHaveProperty('sessionId');
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    expect(Object.keys(headers).map((name) => name.toLowerCase())).not.toContain('x-session-token');
+    expect(headers).toMatchObject({ Accept: 'text/event-stream' });
+  });
+
   it('entrega el evento error del servidor y termina', async () => {
     const { fetch } = mockFetch(
       sseResponse([
