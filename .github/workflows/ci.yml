@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
@@ -57,9 +57,32 @@ jobs:
       - name: Dependency audit
         run: npm audit --omit=dev --audit-level=high
 
-  docker:
+  secrets:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # todo el historial: un secreto borrado despues sigue en commits viejos
+          persist-credentials: false
+      - name: Scan history for secrets (gitleaks)
+        # Imagen oficial fijada por version y digest: sin licencia ni token. safe.directory evita que
+        # git rechace el checkout montado ("dubious ownership"), que dejaria el escaneo en 0 commits.
+        # Config por defecto de gitleaks (sin allowlist). Falla si no escanea nada.
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --redact --verbose --no-banner 2>&1 | tee gitleaks.log
+          test "${PIPESTATUS[0]}" -eq 0
+          grep -Eq '[1-9][0-9]* commits scanned' gitleaks.log
+
+  # Construye cada imagen UNA vez (load: true) y la arranca de verdad con scripts/smoke.sh:
+  # valida migraciones, cliente Prisma en dist, deps de produccion, usuario no root, tini y SIGTERM.
+  docker:
+    name: docker (build + smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: verify
     strategy:
       matrix:
@@ -72,7 +95,11 @@ jobs:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
           push: false
-          # El Dockerfile de web exige NEXT_PUBLIC_API_URL; aqui solo se valida el build (placeholder).
-          build-args: ${{ matrix.app == 'web' && 'NEXT_PUBLIC_API_URL=https://api.example.com' || '' }}
+          load: true
+          tags: speak-${{ matrix.app }}:smoke
+          # El Dockerfile de web exige NEXT_PUBLIC_API_URL; aqui es un placeholder que el smoke busca en la CSP.
+          build-args: ${{ matrix.app == 'web' && 'NEXT_PUBLIC_API_URL=https://speak.example.com' || '' }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+      - name: Smoke test
+        run: bash scripts/smoke.sh ${{ matrix.app }} speak-${{ matrix.app }}:smoke https://speak.example.com
