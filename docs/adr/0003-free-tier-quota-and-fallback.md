@@ -4,10 +4,12 @@
 - Date: 2026-12-09
 
 ## Context
+
 The project must cost nothing. Every LLM and speech-to-text provider is used on its free tier, and
 the app must never exceed any provider's daily free quota. Free limits change without notice.
 
 ## Decision
+
 - **Providers (free tiers only, no billing configured, no payment method on any account):**
   Groq, Google AI Studio (Gemini free tier), OpenRouter (`:free` models only, verified with zero
   pricing at startup). GitHub Models was retired in July 2026 and is not used.
@@ -36,15 +38,19 @@ the app must never exceed any provider's daily free quota. Free limits change wi
   a daily audio cap per client (quota provider `client`, keyed by a truncated HMAC-SHA256 of the IP,
   never the IP itself; `TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY`, default 600 s, answers 429
   `CLIENT_DAILY_LIMIT`; the hash is an HMAC with `CLIENT_HASH_SECRET`; old client rows are purged
-  in phase 4), only the last N turns sent as context. CI uses a fake provider and
+  in phase 4), a daily cap of text operations per client (chat turns and hints share it; metric
+  `REQUESTS` of the `client` provider, `CLIENT_TEXT_REQUESTS_PER_DAY`, default 120, reserved before
+  calling the router and not charged when every provider was exhausted), only the last N turns sent as context. CI uses a fake provider and
   blocks outbound network.
 
 ## Alternatives considered
+
 - **In-memory counters**: lost on restart and wrong with more than one replica.
 - **Redis**: one more piece of infrastructure for no gain at this scale.
 - **Relying only on provider 429s**: the limit would be crossed before reacting.
 
 ## Consequences
+
 - One database write per call, accepted.
 - The allow-list and budgets must be reviewed whenever providers change their free tiers.
 - Free tiers (e.g. Gemini) may use prompts for training: users of the demo are told not to share
