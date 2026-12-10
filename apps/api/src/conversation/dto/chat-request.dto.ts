@@ -13,6 +13,7 @@ import {
   IsIn,
   IsNotEmpty,
   IsString,
+  IsUUID,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -37,6 +38,10 @@ export class ChatTurnDto implements ChatTurn {
 }
 
 export class ChatRequestDto {
+  /** Session created with POST /api/sessions; the token travels in the X-Session-Token header. */
+  @IsUUID('4')
+  sessionId!: string;
+
   @IsIn(SCENARIOS)
   scenario!: Scenario;
 

@@ -1,25 +1,15 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { EnvironmentVariables } from '../config/env.validation';
 import { LlmModule } from '../llm/llm.module';
 import { QuotaModule } from '../quota/quota.module';
-import { CHAT_MAX_CONCURRENT, ChatConcurrencyService } from './chat-concurrency.service';
+import { SessionsModule } from '../sessions/sessions.module';
+import { ChatConcurrencyModule } from './chat-concurrency.module';
 import { ConversationController } from './conversation.controller';
 import { ConversationService } from './conversation.service';
 
 @Module({
-  imports: [LlmModule, QuotaModule],
+  imports: [LlmModule, QuotaModule, SessionsModule, ChatConcurrencyModule],
   controllers: [ConversationController],
-  providers: [
-    ConversationService,
-    ChatConcurrencyService,
-    {
-      provide: CHAT_MAX_CONCURRENT,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<EnvironmentVariables, true>): number =>
-        config.get('CHAT_MAX_CONCURRENT', { infer: true }),
-    },
-  ],
-  exports: [ConversationService, ChatConcurrencyService],
+  providers: [ConversationService],
+  exports: [ConversationService, ChatConcurrencyModule],
 })
 export class ConversationModule {}

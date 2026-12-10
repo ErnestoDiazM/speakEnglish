@@ -3,13 +3,15 @@ process.env.RATE_LIMIT_PER_IP_PER_HOUR = '1000';
 process.env.CHAT_RATE_LIMIT_PER_HOUR = '1000';
 
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import request from 'supertest';
 import { AllProvidersExhaustedError } from '../src/llm/llm.errors';
+import type { CreateSessionResponse } from '@speak/shared';
 import {
+  chatAs,
   collectBody,
   createChatApp,
   eventNames,
   happyScript,
+  startSession,
   type Script,
   validBody,
 } from './chat-test-utils';
@@ -17,6 +19,7 @@ import {
 describe('POST /api/chat (e2e)', () => {
   const script: { current: Script } = { current: happyScript };
   let app: NestExpressApplication;
+  let session: CreateSessionResponse;
 
   beforeAll(async () => {
     app = await createChatApp(script);
@@ -26,14 +29,13 @@ describe('POST /api/chat (e2e)', () => {
     await app.close();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     script.current = happyScript;
+    session = await startSession(app);
   });
 
-  const post = (body: unknown) =>
-    request(app.getHttpServer())
-      .post('/api/chat')
-      .send(body as object);
+  /** The session id and token are added: each case then tests only the field it changes. */
+  const post = (body: unknown) => chatAs(app, session, body as object);
 
   it('streams delta, corrections and done as SSE with the proper headers', async () => {
     const res = await post(validBody).buffer(true).parse(collectBody).expect(200);

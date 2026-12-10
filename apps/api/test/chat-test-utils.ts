@@ -1,6 +1,12 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type { Corrections, TutorStreamEvent } from '@speak/shared';
+import {
+  SESSION_TOKEN_HEADER,
+  type CreateSessionResponse,
+  type Corrections,
+  type TutorStreamEvent,
+} from '@speak/shared';
+import request from 'supertest';
 import type { Response } from 'superagent';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
@@ -58,4 +64,29 @@ export async function createChatApp(script: { current: Script }): Promise<NestEx
   configureApp(app);
   await app.init();
   return app;
+}
+
+/** Opens a real session (real database and quota store) and returns its id and token. */
+export async function startSession(
+  app: NestExpressApplication,
+  scenario = 'restaurant',
+  level = 'B1',
+): Promise<CreateSessionResponse> {
+  const res = await request(app.getHttpServer())
+    .post('/api/sessions')
+    .send({ scenario, level })
+    .expect(201);
+  return res.body as CreateSessionResponse;
+}
+
+/** POST /api/chat as the given session: the id goes in the body and the token in its header. */
+export function chatAs(
+  app: NestExpressApplication,
+  session: CreateSessionResponse,
+  body: object = validBody,
+) {
+  return request(app.getHttpServer())
+    .post('/api/chat')
+    .set(SESSION_TOKEN_HEADER, session.token)
+    .send({ sessionId: session.sessionId, ...body });
 }

@@ -4,6 +4,7 @@ process.env.CHAT_RATE_LIMIT_PER_HOUR = '1000';
 process.env.HINT_RATE_LIMIT_PER_HOUR = '1000';
 
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { CreateSessionResponse } from '@speak/shared';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
@@ -12,7 +13,7 @@ import { AllProvidersExhaustedError } from '../src/llm/llm.errors';
 import { LlmRouterService } from '../src/llm/llm-router.service';
 import type { ChatInput, RoutedChatStream } from '../src/llm/llm.types';
 import { QuotaService } from '../src/quota/quota.service';
-import { validBody as chatBody, collectBody } from './chat-test-utils';
+import { chatAs, collectBody, startSession } from './chat-test-utils';
 import { validBody as hintBody, validAnswer } from './hint-test-utils';
 
 const DAILY_LIMIT = 2;
@@ -23,6 +24,7 @@ const DAILY_LIMIT = 2;
  */
 describe('per-client daily text cap (e2e)', () => {
   let app: NestExpressApplication;
+  let session: CreateSessionResponse;
   let routerCalls: number;
   let routerFails: boolean;
   const reserved = new Map<string, number>();
@@ -40,6 +42,9 @@ describe('per-client daily text cap (e2e)', () => {
 
   const quota = {
     reserve: jest.fn(async (provider: string, model: string, metric: string) => {
+      if (metric === 'SESSIONS') {
+        return { provider, model, metric, day: 'd', amount: 1 };
+      }
       if (provider !== 'client' || metric !== 'REQUESTS') return null;
       const used = reserved.get(model) ?? 0;
       if (used >= DAILY_LIMIT) return null;
@@ -70,15 +75,15 @@ describe('per-client daily text cap (e2e)', () => {
     await app.close();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    session = await startSession(app);
     routerCalls = 0;
     routerFails = false;
     reserved.clear();
     settled.length = 0;
   });
 
-  const chat = () =>
-    request(app.getHttpServer()).post('/api/chat').send(chatBody).buffer(true).parse(collectBody);
+  const chat = () => chatAs(app, session).buffer(true).parse(collectBody);
   const hint = () => request(app.getHttpServer()).post('/api/hint').send(hintBody);
 
   it('chat: answers 429 CLIENT_DAILY_LIMIT with Retry-After once the cap is spent, without calling the router', async () => {
@@ -86,7 +91,7 @@ describe('per-client daily text cap (e2e)', () => {
     await chat().expect(200);
     expect(routerCalls).toBe(2);
 
-    const res = await request(app.getHttpServer()).post('/api/chat').send(chatBody).expect(429);
+    const res = await chatAs(app, session).expect(429);
 
     expect(res.body).toMatchObject({ statusCode: 429, code: 'CLIENT_DAILY_LIMIT' });
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
@@ -108,7 +113,7 @@ describe('per-client daily text cap (e2e)', () => {
     await hint().expect(200);
 
     await hint().expect(429);
-    await request(app.getHttpServer()).post('/api/chat').send(chatBody).expect(429);
+    await chatAs(app, session).expect(429);
   });
 
   it('does not charge a request that ended in all-providers-exhausted', async () => {

@@ -12,6 +12,8 @@ import { HintModule } from './hint/hint.module';
 import { LlmModule } from './llm/llm.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { QuotaModule } from './quota/quota.module';
+import { SessionsController } from './sessions/sessions.controller';
+import { SessionsModule } from './sessions/sessions.module';
 import { SpeechController } from './speech/speech.controller';
 import { SpeechModule } from './speech/speech.module';
 
@@ -47,6 +49,12 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
             skipIf: (context) => context.getClass() !== HintController,
           },
           {
+            name: 'sessions',
+            ttl: ONE_HOUR_MS,
+            limit: config.get('SESSION_RATE_LIMIT_PER_HOUR', { infer: true }),
+            skipIf: (context) => context.getClass() !== SessionsController,
+          },
+          {
             name: 'transcribe',
             ttl: ONE_HOUR_MS,
             limit: config.get('TRANSCRIBE_RATE_LIMIT_PER_HOUR', { infer: true }),
@@ -60,6 +68,7 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
     LlmModule,
     ConversationModule,
     HintModule,
+    SessionsModule,
     SpeechModule,
     HealthModule,
   ],
