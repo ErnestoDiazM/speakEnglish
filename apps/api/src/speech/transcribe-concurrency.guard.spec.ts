@@ -1,5 +1,7 @@
 import { type ExecutionContext, HttpException } from '@nestjs/common';
+import type { HttpAdapterHost } from '@nestjs/core';
 import { EventEmitter } from 'node:events';
+import { DrainService } from '../common/drain.service';
 import { TranscribeConcurrencyGuard } from './transcribe-concurrency.guard';
 import { TranscribeConcurrencyService } from './transcribe-concurrency.service';
 
@@ -13,7 +15,9 @@ describe('TranscribeConcurrencyGuard', () => {
   let guard: TranscribeConcurrencyGuard;
 
   beforeEach(() => {
-    guard = new TranscribeConcurrencyGuard(new TranscribeConcurrencyService(2));
+    guard = new TranscribeConcurrencyGuard(
+      new TranscribeConcurrencyService(2, new DrainService({} as HttpAdapterHost)),
+    );
   });
 
   it('holds the client slot until the response finishes', () => {

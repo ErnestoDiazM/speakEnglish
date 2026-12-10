@@ -28,6 +28,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 # 4) Runtime minimo, no root
 FROM node:${NODE_VERSION} AS runner
 ENV NODE_ENV=production PORT=3001
+# tini as PID 1 forwards SIGTERM; without it the `sh -c` below would ignore it during the migration.
+RUN apk add --no-cache tini
 WORKDIR /app
 COPY --from=deps --chown=node:node /repo/node_modules ./node_modules
 COPY --from=builder --chown=node:node /repo/packages/shared/package.json ./packages/shared/package.json
@@ -40,7 +42,9 @@ COPY --from=builder --chown=node:node /repo/apps/api/prisma.config.ts ./apps/api
 USER node
 WORKDIR /app/apps/api
 EXPOSE 3001
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3001)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+# -g: la senal llega a todo el grupo (prisma migrate y luego node), no solo al shell.
+ENTRYPOINT ["/sbin/tini", "-g", "--"]
 # Migra antes de arrancar (replica unica, ver ADR 0004). Si la migracion falla, el contenedor no arranca.
 CMD ["sh", "-c", "../../node_modules/.bin/prisma migrate deploy && exec node dist/main.js"]

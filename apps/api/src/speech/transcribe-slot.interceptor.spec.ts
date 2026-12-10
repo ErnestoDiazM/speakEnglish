@@ -1,6 +1,8 @@
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
+import type { HttpAdapterHost } from '@nestjs/core';
 import { EventEmitter } from 'node:events';
 import { lastValueFrom, Subject } from 'rxjs';
+import { DrainService } from '../common/drain.service';
 import { TranscribeConcurrencyGuard } from './transcribe-concurrency.guard';
 import { TranscribeConcurrencyService } from './transcribe-concurrency.service';
 import { TranscribeSlotInterceptor } from './transcribe-slot.interceptor';
@@ -29,7 +31,9 @@ describe('TranscribeSlotInterceptor with TranscribeConcurrencyGuard', () => {
   };
 
   beforeEach(() => {
-    guard = new TranscribeConcurrencyGuard(new TranscribeConcurrencyService(5));
+    guard = new TranscribeConcurrencyGuard(
+      new TranscribeConcurrencyService(5, new DrainService({} as HttpAdapterHost)),
+    );
     request = { ip: IP };
     response = new EventEmitter();
     guard.canActivate(contextFor(request, response));
