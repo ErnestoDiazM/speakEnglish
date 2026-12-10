@@ -17,6 +17,20 @@ describe('describeError', () => {
     expect(describeError(error)).not.toContain('at ');
   });
 
+  it('logs only name and code for Prisma errors, whose message can quote user data', () => {
+    class PrismaClientKnownRequestError extends Error {
+      readonly code = 'P2002';
+      constructor() {
+        super('Invalid invocation: userText: "my private sentence"');
+        this.name = 'PrismaClientKnownRequestError';
+      }
+    }
+
+    expect(describeError(new PrismaClientKnownRequestError())).toBe(
+      'PrismaClientKnownRequestError code=P2002',
+    );
+  });
+
   it('handles non-errors', () => {
     expect(describeError('boom')).toBe('non-error exception');
   });

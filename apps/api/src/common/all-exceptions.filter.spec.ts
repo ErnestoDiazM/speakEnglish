@@ -135,7 +135,7 @@ describe('AllExceptionsFilter', () => {
     error.mockRestore();
   });
 
-  it('logs name, code and message of an error but never its meta', () => {
+  it('logs only name and code of a Prisma error, never its message or meta', () => {
     const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
     const { host } = buildHost();
     const prismaLike = Object.assign(new Error('Unique constraint failed'), {
@@ -147,7 +147,8 @@ describe('AllExceptionsFilter', () => {
     filter.catch(prismaLike, host);
 
     const logged = String(error.mock.calls[0]?.[0]);
-    expect(logged).toContain('PrismaClientKnownRequestError code=P2002: Unique constraint failed');
+    expect(logged).toContain('PrismaClientKnownRequestError code=P2002');
+    expect(logged).not.toContain('Unique constraint failed');
     expect(logged).not.toContain('secret@example.com');
     error.mockRestore();
   });
