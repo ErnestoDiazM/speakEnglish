@@ -95,9 +95,26 @@ describe('validateEnv', () => {
     expect(validateEnv({ ...validEnv, NODE_ENV: 'test' }).CLIENT_HASH_SECRET).toBeUndefined();
     const secret = 'x'.repeat(32);
     expect(
-      validateEnv({ ...validEnv, NODE_ENV: 'production', CLIENT_HASH_SECRET: secret })
-        .CLIENT_HASH_SECRET,
+      validateEnv({
+        ...validEnv,
+        NODE_ENV: 'production',
+        APP_REQUESTS_PER_DAY: '500',
+        CLIENT_HASH_SECRET: secret,
+      }).CLIENT_HASH_SECRET,
     ).toBe(secret);
+  });
+
+  it('requires APP_REQUESTS_PER_DAY (at least 1) only in production', () => {
+    const production = { ...validEnv, NODE_ENV: 'production', CLIENT_HASH_SECRET: 's'.repeat(32) };
+
+    expect(() => validateEnv(production)).toThrow('APP_REQUESTS_PER_DAY');
+    expect(() => validateEnv({ ...production, APP_REQUESTS_PER_DAY: '0' })).toThrow(
+      'APP_REQUESTS_PER_DAY',
+    );
+    expect(validateEnv({ ...production, APP_REQUESTS_PER_DAY: '500' }).APP_REQUESTS_PER_DAY).toBe(
+      500,
+    );
+    expect(validateEnv(validEnv).APP_REQUESTS_PER_DAY).toBeUndefined();
   });
 
   it('does not echo the CLIENT_HASH_SECRET value in the validation error', () => {

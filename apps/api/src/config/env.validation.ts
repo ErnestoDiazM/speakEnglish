@@ -213,10 +213,17 @@ export class EnvironmentVariables {
   @IsString()
   OPENROUTER_API_KEY?: string;
 
-  @IsOptional()
+  /**
+   * Global cap of text requests per UTC day. Required (at least 1) in production, because without
+   * it the chat refuses every call; elsewhere optional.
+   */
+  @ValidateIf(
+    (env: EnvironmentVariables) =>
+      env.NODE_ENV === 'production' || env.APP_REQUESTS_PER_DAY !== undefined,
+  )
   @Type(() => Number)
   @IsInt()
-  @Min(0)
+  @Min(1)
   @Max(MAX_QUOTA_VALUE)
   APP_REQUESTS_PER_DAY?: number;
 

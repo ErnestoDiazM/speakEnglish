@@ -49,6 +49,11 @@ function buildProviders(config: Config): ReadonlyMap<LlmProviderName, LlmProvide
       );
     }
   }
+  if (providers.size === 0) {
+    new Logger('LlmModule').warn(
+      `No LLM provider has an API key (${Object.values(API_KEY_VARIABLES).join(', ')}): the tutor will answer in demo mode`,
+    );
+  }
   return providers;
 }
 
