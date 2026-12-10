@@ -5,7 +5,7 @@ const RECORDER_MIME_CANDIDATES = [
   'audio/mp4',
 ] as const;
 
-/** Tasa baja: 30 s ~ 120 KB, muy por debajo del limite de 512 KB del servidor. */
+/** Tasa baja: 30 s ~ 120 KB, muy por debajo del limite de 300 KB del servidor. */
 export const AUDIO_BITS_PER_SECOND = 32_000;
 export const MAX_RECORD_SECONDS = 30;
 
