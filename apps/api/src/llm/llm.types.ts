@@ -11,6 +11,8 @@ export interface ChatMessage {
 export interface ChatInput {
   messages: readonly ChatMessage[];
   maxTokens?: number;
+  /** Sampling temperature; omitted means the provider default. */
+  temperature?: number;
 }
 
 /** What a single provider receives: model and limits are already resolved. */
@@ -18,6 +20,7 @@ export interface ProviderChatRequest {
   model: string;
   messages: readonly ChatMessage[];
   maxTokens: number;
+  temperature?: number;
   /** Only sent for reasoning models (gpt-oss) to keep hidden reasoning tokens low. */
   reasoningEffort?: 'low';
 }

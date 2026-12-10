@@ -109,6 +109,23 @@ describe('OpenAiCompatibleProvider', () => {
     expect(body).not.toHaveProperty('reasoning_effort');
   });
 
+  it('sends temperature only when the request has one', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    nock('http://llm.test')
+      .post('/openai/v1/chat/completions', (b: Record<string, unknown>) => {
+        bodies.push(b);
+        return true;
+      })
+      .times(2)
+      .reply(200, sse(chunk('ok', 'stop')), { 'content-type': 'text/event-stream' });
+
+    await drain(provider.chat({ ...REQUEST, temperature: 0.7 }));
+    await drain(provider.chat(REQUEST));
+
+    expect(bodies[0]).toMatchObject({ temperature: 0.7 });
+    expect(bodies[1]).not.toHaveProperty('temperature');
+  });
+
   it('reports no usage when the provider omits it', async () => {
     nock('http://llm.test')
       .post('/openai/v1/chat/completions')
