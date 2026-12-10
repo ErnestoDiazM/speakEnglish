@@ -18,7 +18,11 @@ import { QUOTA_LIMITS, QuotaService } from './quota.service';
         if (overridden.length > 0) {
           new Logger('QuotaModule').warn(`QUOTA_OVERRIDES lowers limits: ${overridden.join(', ')}`);
         }
-        return resolveQuotaLimits(overrides, config.get('APP_REQUESTS_PER_DAY', { infer: true }));
+        return resolveQuotaLimits(
+          overrides,
+          config.get('APP_REQUESTS_PER_DAY', { infer: true }),
+          config.get('TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY', { infer: true }),
+        );
       },
     },
   ],

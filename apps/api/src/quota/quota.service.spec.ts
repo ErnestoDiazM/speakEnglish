@@ -9,8 +9,11 @@ const GROQ_MODEL = 'openai/gpt-oss-20b';
 describe('QuotaService', () => {
   let repository: { tryReserve: jest.Mock; settle: jest.Mock };
 
-  const build = (overrides?: string): QuotaService =>
-    new QuotaService(repository as unknown as QuotaRepository, resolveQuotaLimits(overrides));
+  const build = (overrides?: string, clientAudioSeconds?: number): QuotaService =>
+    new QuotaService(
+      repository as unknown as QuotaRepository,
+      resolveQuotaLimits(overrides, undefined, clientAudioSeconds),
+    );
 
   beforeEach(() => {
     repository = { tryReserve: jest.fn().mockResolvedValue(true), settle: jest.fn() };
@@ -98,6 +101,39 @@ describe('QuotaService', () => {
     expect(repository.settle).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({ reserved: 500, consumed: 0 }),
+    );
+  });
+
+  it('reserves per client hash against the shared wildcard limit, on the UTC day', async () => {
+    const service = build(undefined, 600);
+
+    const ticket = await service.reserve('client', 'abcdef0123456789', 'AUDIO_SECONDS', 30);
+
+    expect(ticket).toMatchObject({
+      provider: 'client',
+      model: 'abcdef0123456789',
+      day: '2026-03-10',
+    });
+    expect(repository.tryReserve).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'abcdef0123456789', limit: 600 }),
+    );
+  });
+
+  it('refuses client reservations when the client cap is not configured (fail closed)', async () => {
+    await expect(
+      build().reserve('client', 'abcdef0123456789', 'AUDIO_SECONDS', 30),
+    ).resolves.toBeNull();
+    expect(repository.tryReserve).not.toHaveBeenCalled();
+  });
+
+  it('settles a consumption above the reservation as is', async () => {
+    const service = build();
+    const ticket = await service.reserve('groq', GROQ_MODEL, 'TOKENS', 30);
+
+    await service.settle(ticket!, 46);
+
+    expect(repository.settle).toHaveBeenCalledWith(
+      expect.objectContaining({ reserved: 30, consumed: 46 }),
     );
   });
 

@@ -10,6 +10,10 @@ describe('secondsUntilQuotaReset', () => {
     expect(secondsUntilQuotaReset('gemini', new Date('2026-03-20T03:00:00Z'))).toBe(4 * 3600);
   });
 
+  it('counts to midnight UTC for the client cap', () => {
+    expect(secondsUntilQuotaReset('client', new Date('2026-03-10T22:30:00Z'))).toBe(5400);
+  });
+
   it('never returns zero at the exact day change', () => {
     expect(secondsUntilQuotaReset('app', new Date('2026-03-10T00:00:00Z'))).toBe(86_400);
   });

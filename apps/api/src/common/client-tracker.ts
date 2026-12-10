@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { isIPv6 } from 'node:net';
 
 const IPV6_HEXTETS = 8;
@@ -57,4 +58,18 @@ export function normalizeClientIp(ip: string | undefined): string {
     .slice(0, PREFIX_HEXTETS)
     .map((h) => h.toString(16))
     .join(':')}::/64`;
+}
+
+const CLIENT_HASH_HEX_CHARS = 16;
+
+/**
+ * Id of a client key (see normalizeClientIp) for storage: the database never holds the IP in
+ * clear. HMAC-SHA256 with a server secret (so a leaked table cannot be reversed by brute-forcing
+ * the IPv4 space), truncated to 16 hex characters.
+ */
+export function hashClientKey(clientKey: string, secret: string): string {
+  return createHmac('sha256', secret)
+    .update(clientKey)
+    .digest('hex')
+    .slice(0, CLIENT_HASH_HEX_CHARS);
 }

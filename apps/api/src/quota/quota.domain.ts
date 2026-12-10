@@ -1,7 +1,19 @@
 /** Pseudo provider that holds the global daily cap of the whole app (APP_REQUESTS_PER_DAY). */
 export const APP_QUOTA_PROVIDER = 'app';
 
-export const QUOTA_PROVIDERS = ['groq', 'gemini', 'openrouter', APP_QUOTA_PROVIDER] as const;
+/**
+ * Pseudo provider for the per-client daily cap. Its `model` is a hash of the client (never the IP);
+ * the limit is a wildcard (see findQuotaLimit).
+ */
+export const CLIENT_QUOTA_PROVIDER = 'client';
+
+export const QUOTA_PROVIDERS = [
+  'groq',
+  'gemini',
+  'openrouter',
+  APP_QUOTA_PROVIDER,
+  CLIENT_QUOTA_PROVIDER,
+] as const;
 export type QuotaProvider = (typeof QUOTA_PROVIDERS)[number];
 
 export const QUOTA_METRICS = ['REQUESTS', 'TOKENS', 'AUDIO_SECONDS'] as const;
@@ -20,6 +32,7 @@ export const PROVIDER_RESET_TIME_ZONES: Readonly<Record<QuotaProvider, string>> 
   gemini: 'America/Los_Angeles',
   openrouter: 'UTC',
   app: 'UTC',
+  client: 'UTC',
 };
 
 const SECONDS_PER_DAY = 86_400;

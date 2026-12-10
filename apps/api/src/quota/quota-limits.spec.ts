@@ -1,4 +1,5 @@
 import {
+  findQuotaLimit,
   MAX_QUOTA_VALUE,
   overriddenQuotaKeys,
   parseQuotaOverrides,
@@ -53,6 +54,35 @@ describe('quota limits', () => {
   it('adds the global app cap, and nothing when it is not configured', () => {
     expect(resolveQuotaLimits(undefined, 300).get('app:*:REQUESTS')).toBe(300);
     expect(resolveQuotaLimits(undefined).has('app:*:REQUESTS')).toBe(false);
+  });
+
+  it('adds the per-client audio cap as a wildcard budget, and nothing when not configured', () => {
+    expect(resolveQuotaLimits(undefined, 300, 600).get('client:*:AUDIO_SECONDS')).toBe(600);
+    expect(resolveQuotaLimits(undefined, 300).has('client:*:AUDIO_SECONDS')).toBe(false);
+  });
+
+  it.each(['{"client:*:AUDIO_SECONDS":1}', '{"client:abcdef0123456789:AUDIO_SECONDS":1}'])(
+    'never lets QUOTA_OVERRIDES touch the client cap (%s)',
+    (raw) => {
+      expect(() => parseQuotaOverrides(raw)).toThrow(/TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY/);
+    },
+  );
+
+  it('resolves any client hash to the wildcard limit, and other providers exactly', () => {
+    const limits = resolveQuotaLimits(undefined, 300, 600);
+
+    expect(
+      findQuotaLimit(limits, { provider: 'client', model: 'abc123', metric: 'AUDIO_SECONDS' }),
+    ).toBe(600);
+    expect(
+      findQuotaLimit(limits, { provider: 'client', model: 'abc123', metric: 'REQUESTS' }),
+    ).toBeUndefined();
+    expect(
+      findQuotaLimit(limits, { provider: 'groq', model: 'nope', metric: 'REQUESTS' }),
+    ).toBeUndefined();
+    expect(findQuotaLimit(limits, { provider: 'openrouter', model: '*', metric: 'REQUESTS' })).toBe(
+      40,
+    );
   });
 
   it('never lets overrides decide the global app cap', () => {

@@ -1,4 +1,4 @@
-import { normalizeClientIp } from './client-tracker';
+import { hashClientKey, normalizeClientIp } from './client-tracker';
 
 describe('normalizeClientIp', () => {
   it.each([
@@ -31,5 +31,27 @@ describe('normalizeClientIp', () => {
   it('falls back for missing or unparseable values', () => {
     expect(normalizeClientIp(undefined)).toBe('unknown');
     expect(normalizeClientIp('not-an-ip')).toBe('not-an-ip');
+  });
+});
+
+describe('hashClientKey', () => {
+  const secret = 'a'.repeat(32);
+
+  it('returns 16 hex characters that do not contain the key', () => {
+    const hash = hashClientKey('203.0.113.7', secret);
+
+    expect(hash).toMatch(/^[0-9a-f]{16}$/);
+    expect(hash).not.toContain('203');
+  });
+
+  it('is stable and different for different clients', () => {
+    expect(hashClientKey('203.0.113.7', secret)).toBe(hashClientKey('203.0.113.7', secret));
+    expect(hashClientKey('203.0.113.7', secret)).not.toBe(hashClientKey('203.0.113.8', secret));
+  });
+
+  it('depends on the secret', () => {
+    expect(hashClientKey('203.0.113.7', secret)).not.toBe(
+      hashClientKey('203.0.113.7', 'b'.repeat(32)),
+    );
   });
 });
