@@ -174,6 +174,63 @@ describe('SessionsService', () => {
     });
   });
 
+  describe('authorizeOptionalTurn', () => {
+    const TOKEN = 'A'.repeat(43);
+    const invalid = { status: 400, code: 'INVALID_SESSION_CREDENTIALS' };
+
+    it('authorizes the turn when id and token are both present', async () => {
+      const { service, repository } = build({ found: record() });
+
+      await expect(service.authorizeOptionalTurn(SESSION_ID, TOKEN)).resolves.toMatchObject({
+        id: SESSION_ID,
+      });
+      expect(repository.findAuthorized).toHaveBeenCalledWith(SESSION_ID, hashSessionToken(TOKEN));
+    });
+
+    it('keeps the 404 and 409 of authorizeForTurn for a pair that does not authorize', async () => {
+      const missing = build({ found: null });
+      const full = build({ found: record({ turnCount: 20 }) });
+
+      await expect(missing.service.authorizeOptionalTurn(SESSION_ID, TOKEN)).rejects.toMatchObject({
+        status: 404,
+      });
+      await expect(full.service.authorizeOptionalTurn(SESSION_ID, TOKEN)).rejects.toMatchObject({
+        status: 409,
+        code: 'SESSION_FULL',
+      });
+    });
+
+    it('returns null without touching the repository when both are absent', async () => {
+      const { service, repository } = build();
+
+      await expect(service.authorizeOptionalTurn(undefined, undefined)).resolves.toBeNull();
+      await expect(service.authorizeOptionalTurn(null, undefined)).resolves.toBeNull();
+      expect(repository.findAuthorized).not.toHaveBeenCalled();
+    });
+
+    it('answers 400 INVALID_SESSION_CREDENTIALS when only one of the two is present', async () => {
+      const { service, repository } = build({ found: record() });
+
+      await expect(service.authorizeOptionalTurn(SESSION_ID, undefined)).rejects.toMatchObject(
+        invalid,
+      );
+      await expect(service.authorizeOptionalTurn(undefined, TOKEN)).rejects.toMatchObject(invalid);
+      expect(repository.findAuthorized).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['empty', ''],
+      ['bad characters', 'bad token!'],
+      ['too long', 'A'.repeat(129)],
+      ['repeated header', [TOKEN, TOKEN]],
+    ])('answers 400 INVALID_SESSION_CREDENTIALS for a %s token', async (_name, token) => {
+      const { service, repository } = build({ found: record() });
+
+      await expect(service.authorizeOptionalTurn(SESSION_ID, token)).rejects.toMatchObject(invalid);
+      expect(repository.findAuthorized).not.toHaveBeenCalled();
+    });
+  });
+
   describe('delete and close', () => {
     it('deletes with the token hash and answers 404 when nothing matched', async () => {
       const ok = build({ found: record() });

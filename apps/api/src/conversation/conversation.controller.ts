@@ -3,7 +3,6 @@ import type { TutorStreamEvent } from '@speak/shared';
 import type { Request, Response } from 'express';
 import { normalizeClientIp } from '../common/client-tracker';
 import { SessionTokenHeader } from '../sessions/session-token.decorator';
-import { SessionTokenPipe } from '../sessions/session-token.pipe';
 import { SessionTurnRecorder } from '../sessions/session-turn-recorder';
 import { SessionsService } from '../sessions/sessions.service';
 import { ChatConcurrencyService } from './chat-concurrency.service';
@@ -26,21 +25,23 @@ export class ConversationController {
    * The stricter per-route limit is the named `chat` throttler (see AppModule); in-flight chats
    * are capped by ChatConcurrencyService, checked before the LLM is called. The session is
    * authorized before the stream opens, so 404/409 are regular HTTP errors; the turn is stored
-   * by SessionTurnRecorder once its corrections arrive.
+   * by SessionTurnRecorder once its corrections arrive. Without session id and token (storage is
+   * opt-in, ADR 0006) the turn is answered with the same limits and nothing is stored.
    */
   @Post()
   @HttpCode(200)
   async chat(
     @Body() dto: ChatRequestDto,
-    @SessionTokenHeader(SessionTokenPipe) token: string,
+    @SessionTokenHeader() token: string | string[] | undefined,
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
     const clientKey = normalizeClientIp(request.ip);
     const release = this.concurrency.acquire(clientKey);
     try {
-      const session = await this.sessions.authorizeForTurn(dto.sessionId, token);
-      const events = this.recorder.record(session.id, dto.userText, this.replyTo(dto, clientKey));
+      const session = await this.sessions.authorizeOptionalTurn(dto.sessionId, token);
+      const reply = this.replyTo(dto, clientKey);
+      const events = session ? this.recorder.record(session.id, dto.userText, reply) : reply;
       await writeTutorStream(events, response);
     } finally {
       release();

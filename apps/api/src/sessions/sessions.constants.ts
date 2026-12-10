@@ -3,6 +3,16 @@ export const MAX_SESSION_TOKEN_CHARS = 128;
 /** Characters of base64url. */
 export const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]+$/;
 
+/** Shape check of an `X-Session-Token` header: base64url characters, bounded length. */
+export function isValidSessionToken(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= MAX_SESSION_TOKEN_CHARS &&
+    SESSION_TOKEN_PATTERN.test(value)
+  );
+}
+
 /** Output cap of the summary call: the JSON is small but gpt-oss spends hidden reasoning tokens. */
 export const SUMMARY_MAX_OUTPUT_TOKENS = 1200;
 /** Low: the summary must stick to what the learner actually said. */

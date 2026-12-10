@@ -12,6 +12,7 @@ import {
   IsArray,
   IsIn,
   IsNotEmpty,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
@@ -38,9 +39,13 @@ export class ChatTurnDto implements ChatTurn {
 }
 
 export class ChatRequestDto {
-  /** Session created with POST /api/sessions; the token travels in the X-Session-Token header. */
+  /**
+   * Session created with POST /api/sessions; the token travels in the X-Session-Token header.
+   * Optional: without both, the turn is answered but not stored (ADR 0006).
+   */
+  @IsOptional()
   @IsUUID('4')
-  sessionId!: string;
+  sessionId?: string;
 
   @IsIn(SCENARIOS)
   scenario!: Scenario;
