@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ClientHashModule } from '../common/client-hash.module';
 import type { EnvironmentVariables } from '../config/env.validation';
 import { SPEECH_TO_TEXT_ENTRY } from '../llm/free-models';
 import { LlmModule } from '../llm/llm.module';
@@ -8,11 +9,10 @@ import type { QuotaLimits } from '../quota/quota-limits';
 import { QuotaModule } from '../quota/quota.module';
 import { QUOTA_LIMITS } from '../quota/quota.service';
 import { AudioContentLengthGuard } from './audio-content-length.guard';
-import { resolveClientHashSecret } from './client-hash-secret';
 import { GroqWhisperProvider } from './groq-whisper.provider';
 import { validateSpeechModel } from './speech-model';
 import { SpeechController } from './speech.controller';
-import { CLIENT_HASH_SECRET, SPEECH_TO_TEXT_PROVIDER, SpeechService } from './speech.service';
+import { SPEECH_TO_TEXT_PROVIDER, SpeechService } from './speech.service';
 import type { SpeechToTextProvider } from './speech.types';
 import { TranscribeConcurrencyGuard } from './transcribe-concurrency.guard';
 import {
@@ -23,7 +23,7 @@ import {
 type Config = ConfigService<EnvironmentVariables, true>;
 
 @Module({
-  imports: [QuotaModule, LlmModule],
+  imports: [QuotaModule, LlmModule, ClientHashModule],
   controllers: [SpeechController],
   providers: [
     SpeechService,
@@ -35,12 +35,6 @@ type Config = ConfigService<EnvironmentVariables, true>;
       inject: [ConfigService],
       useFactory: (config: Config): number =>
         config.get('TRANSCRIBE_MAX_CONCURRENT', { infer: true }),
-    },
-    {
-      provide: CLIENT_HASH_SECRET,
-      inject: [ConfigService],
-      useFactory: (config: Config): string =>
-        resolveClientHashSecret(config.get('CLIENT_HASH_SECRET', { infer: true })),
     },
     {
       // Throwing here aborts the app boot: the model must be free and have its budgets.

@@ -1,4 +1,6 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { CLIENT_DAILY_LIMIT_CODE } from '../common/client-daily-limit';
+import { CLIENT_HASH_SECRET } from '../common/client-hash-secret';
 import { hashClientKey } from '../common/client-tracker';
 import { CodedHttpException } from '../common/coded-http.exception';
 import { RetryAfterHttpException } from '../common/retry-after-http.exception';
@@ -20,7 +22,6 @@ import {
 import { QuotaService } from '../quota/quota.service';
 import {
   AUDIO_TOO_LONG_CODE,
-  CLIENT_DAILY_LIMIT_CODE,
   MAX_ACCEPTED_AUDIO_SECONDS,
   MAX_AUDIO_SECONDS,
   MIN_BILLED_AUDIO_SECONDS,
@@ -35,7 +36,6 @@ import type {
 } from './speech.types';
 
 export const SPEECH_TO_TEXT_PROVIDER = Symbol('SPEECH_TO_TEXT_PROVIDER');
-export const CLIENT_HASH_SECRET = Symbol('CLIENT_HASH_SECRET');
 
 interface Reservation {
   client: QuotaTicket;

@@ -149,12 +149,22 @@ describe('POST /api/transcribe (e2e)', () => {
     transcribe.current = jest.fn(OK);
     const huge = Buffer.concat([audioBytes('webm'), Buffer.alloc(600 * 1024)]);
 
-    const res = await post()
+    // The guard may close the socket before the 600 KB finish uploading: either the 413 arrives or
+    // the connection is cut (ECONNRESET/EPIPE). Both mean the body never reached the service.
+    const outcome = await post()
       .attach('audio', huge, webm)
-      .ok(() => true);
+      .ok(() => true)
+      .then(
+        (res) => res,
+        (error: NodeJS.ErrnoException) => error,
+      );
 
-    expect(res.status).toBe(413);
-    expect(res.body).toMatchObject({ statusCode: 413, code: 'PAYLOAD_TOO_LARGE' });
+    if ('status' in outcome) {
+      expect(outcome.status).toBe(413);
+      expect(outcome.body).toMatchObject({ statusCode: 413, code: 'PAYLOAD_TOO_LARGE' });
+    } else {
+      expect(['ECONNRESET', 'EPIPE']).toContain(outcome.code);
+    }
     expect(transcribe.current).not.toHaveBeenCalled();
   });
 
