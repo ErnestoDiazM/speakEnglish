@@ -61,6 +61,22 @@ describe('quota limits', () => {
     expect(resolveQuotaLimits(undefined, 300).has('client:*:AUDIO_SECONDS')).toBe(false);
   });
 
+  it('adds the per-client text cap as a wildcard budget, and nothing when not configured', () => {
+    const limits = resolveQuotaLimits(undefined, 300, 600, 120);
+    expect(limits.get('client:*:REQUESTS')).toBe(120);
+    expect(
+      findQuotaLimit(limits, { provider: 'client', model: 'abc123', metric: 'REQUESTS' }),
+    ).toBe(120);
+    expect(resolveQuotaLimits(undefined, 300, 600).has('client:*:REQUESTS')).toBe(false);
+  });
+
+  it.each(['{"client:*:REQUESTS":1}', '{"client:abcdef0123456789:REQUESTS":1}'])(
+    'never lets QUOTA_OVERRIDES touch the client text cap (%s)',
+    (raw) => {
+      expect(() => parseQuotaOverrides(raw)).toThrow(/CLIENT_TEXT_REQUESTS_PER_DAY/);
+    },
+  );
+
   it.each(['{"client:*:AUDIO_SECONDS":1}', '{"client:abcdef0123456789:AUDIO_SECONDS":1}'])(
     'never lets QUOTA_OVERRIDES touch the client cap (%s)',
     (raw) => {

@@ -29,6 +29,12 @@ const CLIENT_AUDIO_SECONDS_KEY = quotaLimitKey({
   metric: 'AUDIO_SECONDS',
 });
 
+const CLIENT_TEXT_REQUESTS_KEY = quotaLimitKey({
+  provider: CLIENT_QUOTA_PROVIDER,
+  model: ANY_MODEL,
+  metric: 'REQUESTS',
+});
+
 /**
  * Budget of a quota key. The `client` provider has one wildcard budget (`client:*:metric`) shared
  * by every client hash; any other key must match exactly.
@@ -77,7 +83,7 @@ function assertLowersDefault(key: string, value: number): void {
   }
   if (key.startsWith(`${CLIENT_QUOTA_PROVIDER}:`)) {
     throw new Error(
-      `QUOTA_OVERRIDES cannot set "${key}": use TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY`,
+      `QUOTA_OVERRIDES cannot set "${key}": use TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY or CLIENT_TEXT_REQUESTS_PER_DAY`,
     );
   }
   const defaultValue = DEFAULT_QUOTA_LIMITS[key];
@@ -127,13 +133,14 @@ export function overriddenQuotaKeys(overridesJson: string | undefined): string[]
 
 /**
  * Defaults, then QUOTA_OVERRIDES (lower only), plus the global app cap from `appRequestsPerDay`
- * and the per-client audio cap from `clientAudioSecondsPerDay`. Without them those caps have no
+ * and the per-client audio and text caps. Without them those caps have no
  * budget and the calls they guard are refused (fail closed).
  */
 export function resolveQuotaLimits(
   overridesJson: string | undefined,
   appRequestsPerDay?: number,
   clientAudioSecondsPerDay?: number,
+  clientTextRequestsPerDay?: number,
 ): QuotaLimits {
   const overrides = overridesJson === undefined ? {} : parseQuotaOverrides(overridesJson);
   const appCap = appRequestsPerDay === undefined ? {} : { [APP_REQUESTS_KEY]: appRequestsPerDay };
@@ -141,7 +148,17 @@ export function resolveQuotaLimits(
     clientAudioSecondsPerDay === undefined
       ? {}
       : { [CLIENT_AUDIO_SECONDS_KEY]: clientAudioSecondsPerDay };
+  const clientTextCap =
+    clientTextRequestsPerDay === undefined
+      ? {}
+      : { [CLIENT_TEXT_REQUESTS_KEY]: clientTextRequestsPerDay };
   return new Map(
-    Object.entries({ ...DEFAULT_QUOTA_LIMITS, ...overrides, ...appCap, ...clientCap }),
+    Object.entries({
+      ...DEFAULT_QUOTA_LIMITS,
+      ...overrides,
+      ...appCap,
+      ...clientCap,
+      ...clientTextCap,
+    }),
   );
 }

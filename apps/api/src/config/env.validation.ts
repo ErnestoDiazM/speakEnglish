@@ -105,6 +105,12 @@ export class EnvironmentVariables {
   @Min(1)
   CHAT_MAX_CONCURRENT: number = 10;
 
+  /** Stricter per-IP limit for POST /api/hint, on top of the global one. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  HINT_RATE_LIMIT_PER_HOUR: number = 10;
+
   /** Stricter per-IP limit for POST /api/transcribe, on top of the global one. */
   @Type(() => Number)
   @IsInt()
@@ -135,6 +141,13 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(86_400)
   TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY: number = 600;
+
+  /** Text operations (chat turns plus hints) one client may make per UTC day. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10_000)
+  CLIENT_TEXT_REQUESTS_PER_DAY: number = 120;
 
   /**
    * Proxies in front of the API whose X-Forwarded-For is trusted. 0 = none (the safe default).
