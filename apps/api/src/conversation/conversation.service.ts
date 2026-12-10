@@ -1,31 +1,13 @@
 import type { TutorStreamEvent } from '@speak/shared';
 import { Injectable, Logger } from '@nestjs/common';
+import { ClientTextQuotaService } from '../quota/client-text-quota.service';
 import { LlmRouterService } from '../llm/llm-router.service';
 import type { RoutedChatCompletion, RoutedChatStream } from '../llm/llm.types';
 import { MAX_OUTPUT_TOKENS } from './conversation.constants';
+import { normalizeHistory } from './history';
 import { buildMessages, type ConversationInput } from './message-builder';
 import { PROMPT_VERSION } from './prompts/system';
 import { TutorResponseParser } from './tutor-response.parser';
-
-type History = ConversationInput['history'];
-
-/**
- * Roles must alternate user, tutor, user, tutor... and end in tutor (the new message is a user
- * turn). A leading tutor greeting and a trailing user turn are trimmed, since a normal UI produces
- * them; anything still out of order is a broken or tampered client history and is dropped.
- */
-function normalizeHistory(history: History): History {
-  const start = history.findIndex((turn) => turn.role === 'user');
-  if (start === -1) {
-    return [];
-  }
-  let trimmed = history.slice(start);
-  if (trimmed.at(-1)?.role === 'user') {
-    trimmed = trimmed.slice(0, -1);
-  }
-  const alternates = trimmed.every((turn, i) => turn.role === (i % 2 === 0 ? 'user' : 'tutor'));
-  return alternates && trimmed.length % 2 === 0 ? trimmed : [];
-}
 
 /**
  * Stops the router stream so its `finally` settles the quota. Needed when this generator is
@@ -40,20 +22,27 @@ async function closeStream(stream: RoutedChatStream): Promise<void> {
 export class ConversationService {
   private readonly logger = new Logger(ConversationService.name);
 
-  constructor(private readonly router: LlmRouterService) {}
+  constructor(
+    private readonly router: LlmRouterService,
+    private readonly clientQuota: ClientTextQuotaService,
+  ) {}
 
   /**
    * Errors (e.g. AllProvidersExhaustedError) propagate untouched; the caller maps them to the
-   * transport format. Emits `delta`* then `corrections` then `done`.
+   * transport format. Emits `delta`* then `corrections` then `done`. Reserves one unit of the
+   * client's daily text allowance first (429 CLIENT_DAILY_LIMIT when spent) and settles it at the end.
    */
-  async *reply(input: ConversationInput): AsyncGenerator<TutorStreamEvent, void, void> {
+  async *reply(
+    input: ConversationInput,
+    clientKey: string,
+  ): AsyncGenerator<TutorStreamEvent, void, void> {
     const startedAt = Date.now();
     const history = normalizeHistory(input.history);
-    const stream = this.router.chat({
-      messages: buildMessages({ ...input, history }),
-      maxTokens: MAX_OUTPUT_TOKENS,
-    });
+    const messages = buildMessages({ ...input, history });
+    const ticket = await this.clientQuota.reserve(clientKey);
+    const stream = this.router.chat({ messages, maxTokens: MAX_OUTPUT_TOKENS });
     const parser = new TutorResponseParser();
+    let failure: unknown;
 
     try {
       let step = await stream.next();
@@ -74,8 +63,12 @@ export class ConversationService {
           `tokens=${usage?.totalTokens ?? 'n/a'} finish=${finishReason ?? 'n/a'} ` +
           `corrections=${corrections ? 'ok' : 'none'} ms=${Date.now() - startedAt}`,
       );
+    } catch (error) {
+      failure = error;
+      throw error;
     } finally {
       await closeStream(stream);
+      await this.clientQuota.settle(ticket, failure);
     }
   }
 }

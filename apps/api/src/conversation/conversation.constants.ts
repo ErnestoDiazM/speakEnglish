@@ -12,8 +12,13 @@ export const TUTOR_TAG_CLOSE = '</tutor_prev>';
 export const MAX_HISTORY_TURNS = 6;
 /** Output cap per turn: 1-3 short sentences plus a small corrections JSON. */
 export const MAX_OUTPUT_TOKENS = 350;
-/** Most history turns the HTTP API accepts (the prompt only uses the last MAX_HISTORY_TURNS). */
-export const MAX_REQUEST_HISTORY_TURNS = 12;
-/** Caps shared by the request DTO and the prompt builder. */
-export const MAX_USER_TEXT_CHARS = 500;
-export const MAX_HISTORY_TURN_CHARS = 600;
+/**
+ * Caps shared by the request DTO, the prompt builder and the web: defined once in @speak/shared
+ * (MAX_REQUEST_HISTORY_TURNS is the most history turns the HTTP API accepts; the prompt only uses
+ * the last MAX_HISTORY_TURNS).
+ */
+export {
+  MAX_HISTORY_TURN_CHARS,
+  MAX_REQUEST_HISTORY_TURNS,
+  MAX_USER_TEXT_CHARS,
+} from '@speak/shared';
