@@ -16,7 +16,17 @@ export const QUOTA_PROVIDERS = [
 ] as const;
 export type QuotaProvider = (typeof QUOTA_PROVIDERS)[number];
 
-export const QUOTA_METRICS = ['REQUESTS', 'TOKENS', 'AUDIO_SECONDS'] as const;
+/**
+ * SESSIONS: sessions a client may create per day (provider `client`). SUMMARIES: LLM summaries the
+ * whole app may make per day (provider `app`).
+ */
+export const QUOTA_METRICS = [
+  'REQUESTS',
+  'TOKENS',
+  'AUDIO_SECONDS',
+  'SESSIONS',
+  'SUMMARIES',
+] as const;
 export type QuotaMetric = (typeof QUOTA_METRICS)[number];
 
 /**

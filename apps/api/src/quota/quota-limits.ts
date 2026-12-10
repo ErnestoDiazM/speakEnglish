@@ -35,6 +35,24 @@ const CLIENT_TEXT_REQUESTS_KEY = quotaLimitKey({
   metric: 'REQUESTS',
 });
 
+const CLIENT_SESSIONS_KEY = quotaLimitKey({
+  provider: CLIENT_QUOTA_PROVIDER,
+  model: ANY_MODEL,
+  metric: 'SESSIONS',
+});
+
+const APP_SUMMARIES_KEY = quotaLimitKey({
+  provider: APP_QUOTA_PROVIDER,
+  model: ANY_MODEL,
+  metric: 'SUMMARIES',
+});
+
+const APP_SESSIONS_KEY = quotaLimitKey({
+  provider: APP_QUOTA_PROVIDER,
+  model: ANY_MODEL,
+  metric: 'SESSIONS',
+});
+
 /**
  * Budget of a quota key. The `client` provider has one wildcard budget (`client:*:metric`) shared
  * by every client hash; any other key must match exactly.
@@ -81,9 +99,15 @@ function assertLowersDefault(key: string, value: number): void {
   if (key === APP_REQUESTS_KEY) {
     throw new Error(`QUOTA_OVERRIDES cannot set "${key}": use APP_REQUESTS_PER_DAY`);
   }
+  if (key === APP_SUMMARIES_KEY) {
+    throw new Error(`QUOTA_OVERRIDES cannot set "${key}": use SUMMARIES_PER_DAY`);
+  }
+  if (key === APP_SESSIONS_KEY) {
+    throw new Error(`QUOTA_OVERRIDES cannot set "${key}": use SESSIONS_PER_DAY`);
+  }
   if (key.startsWith(`${CLIENT_QUOTA_PROVIDER}:`)) {
     throw new Error(
-      `QUOTA_OVERRIDES cannot set "${key}": use TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY or CLIENT_TEXT_REQUESTS_PER_DAY`,
+      `QUOTA_OVERRIDES cannot set "${key}": use TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY, CLIENT_TEXT_REQUESTS_PER_DAY or SESSIONS_PER_CLIENT_PER_DAY`,
     );
   }
   const defaultValue = DEFAULT_QUOTA_LIMITS[key];
@@ -131,9 +155,19 @@ export function overriddenQuotaKeys(overridesJson: string | undefined): string[]
   return overridesJson === undefined ? [] : Object.keys(parseQuotaOverrides(overridesJson));
 }
 
+/** Caps of the session feature (ADR 0005); like the other caps they never come from QUOTA_OVERRIDES. */
+export interface SessionQuotaCaps {
+  /** Sessions one client may create per day. */
+  clientSessionsPerDay?: number;
+  /** Sessions the whole app may create per day. */
+  appSessionsPerDay?: number;
+  /** LLM summaries the whole app may produce per day. */
+  appSummariesPerDay?: number;
+}
+
 /**
- * Defaults, then QUOTA_OVERRIDES (lower only), plus the global app cap from `appRequestsPerDay`
- * and the per-client audio and text caps. Without them those caps have no
+ * Defaults, then QUOTA_OVERRIDES (lower only), plus the global app cap from `appRequestsPerDay`,
+ * the per-client audio and text caps and the session caps. Without them those caps have no
  * budget and the calls they guard are refused (fail closed).
  */
 export function resolveQuotaLimits(
@@ -141,6 +175,7 @@ export function resolveQuotaLimits(
   appRequestsPerDay?: number,
   clientAudioSecondsPerDay?: number,
   clientTextRequestsPerDay?: number,
+  sessionCaps: SessionQuotaCaps = {},
 ): QuotaLimits {
   const overrides = overridesJson === undefined ? {} : parseQuotaOverrides(overridesJson);
   const appCap = appRequestsPerDay === undefined ? {} : { [APP_REQUESTS_KEY]: appRequestsPerDay };
@@ -152,6 +187,13 @@ export function resolveQuotaLimits(
     clientTextRequestsPerDay === undefined
       ? {}
       : { [CLIENT_TEXT_REQUESTS_KEY]: clientTextRequestsPerDay };
+  const { clientSessionsPerDay, appSessionsPerDay, appSummariesPerDay } = sessionCaps;
+  const sessionsCap =
+    clientSessionsPerDay === undefined ? {} : { [CLIENT_SESSIONS_KEY]: clientSessionsPerDay };
+  const appSessionsCap =
+    appSessionsPerDay === undefined ? {} : { [APP_SESSIONS_KEY]: appSessionsPerDay };
+  const summariesCap =
+    appSummariesPerDay === undefined ? {} : { [APP_SUMMARIES_KEY]: appSummariesPerDay };
   return new Map(
     Object.entries({
       ...DEFAULT_QUOTA_LIMITS,
@@ -159,6 +201,9 @@ export function resolveQuotaLimits(
       ...appCap,
       ...clientCap,
       ...clientTextCap,
+      ...sessionsCap,
+      ...appSessionsCap,
+      ...summariesCap,
     }),
   );
 }

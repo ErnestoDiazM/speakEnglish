@@ -58,4 +58,12 @@ export class QuotaRepository {
     });
     return row ?? { reserved: 0, consumed: 0 };
   }
+
+  /** Deletes the rows of every day before `day` and returns how many there were. */
+  async deleteBefore(day: QuotaDay): Promise<number> {
+    const { count } = await this.prisma.quotaUsage.deleteMany({
+      where: { day: { lt: new Date(day) } },
+    });
+    return count;
+  }
 }

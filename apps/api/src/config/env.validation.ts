@@ -149,6 +149,45 @@ export class EnvironmentVariables {
   @Max(10_000)
   CLIENT_TEXT_REQUESTS_PER_DAY: number = 120;
 
+  /** Sessions one client (IP, IPv6 as /64) may create per UTC day. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1_000)
+  SESSIONS_PER_CLIENT_PER_DAY: number = 10;
+
+  /** Sessions the whole app may create per UTC day (global cap, on top of the per-client one). */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1_000_000)
+  SESSIONS_PER_DAY: number = 2000;
+
+  /** Stricter per-IP limit for the /api/sessions routes, on top of the global one. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  SESSION_RATE_LIMIT_PER_HOUR: number = 20;
+
+  /** LLM summaries the whole app may produce per UTC day; 0 turns LLM summaries off (local only). */
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100_000)
+  SUMMARIES_PER_DAY: number = 100;
+
+  /** Days a session survives after its last turn before the retention job deletes it. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  SESSION_RETENTION_DAYS: number = 7;
+
+  /** Runs the retention job (at boot and every 6 h). Tests turn it off. */
+  @Transform(toBoolean)
+  @IsBoolean()
+  RETENTION_ENABLED: boolean = true;
+
   /**
    * Proxies in front of the API whose X-Forwarded-For is trusted. 0 = none (the safe default).
    * Dokploy behind Traefik: 1. Cloudflare + Traefik: 2.
@@ -199,11 +238,12 @@ export class EnvironmentVariables {
   @Min(1000)
   LLM_TIMEOUT_MS: number = 30_000;
 
+  /** Upper bound of any call's output (each call asks for its own, lower `maxTokens`). */
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(4096)
-  LLM_MAX_TOKENS: number = 600;
+  LLM_MAX_TOKENS: number = 1500;
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {

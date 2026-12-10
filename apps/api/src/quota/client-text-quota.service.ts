@@ -42,4 +42,9 @@ export class ClientTextQuotaService {
   async settle(ticket: QuotaTicket, failure?: unknown): Promise<void> {
     await this.quota.settle(ticket, failure instanceof AllProvidersExhaustedError ? 0 : 1);
   }
+
+  /** Gives the unit back: the operation was never attempted (e.g. the global budget refused it). */
+  async release(ticket: QuotaTicket): Promise<void> {
+    await this.quota.settle(ticket, 0);
+  }
 }

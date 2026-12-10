@@ -2,6 +2,8 @@ import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ClientHashModule } from '../common/client-hash.module';
 import type { EnvironmentVariables } from '../config/env.validation';
+import { AppSessionQuotaService } from './app-session-quota.service';
+import { ClientSessionQuotaService } from './client-session-quota.service';
 import { ClientTextQuotaService } from './client-text-quota.service';
 import { overriddenQuotaKeys, resolveQuotaLimits } from './quota-limits';
 import { QuotaRepository } from './quota.repository';
@@ -13,6 +15,8 @@ import { QUOTA_LIMITS, QuotaService } from './quota.service';
     QuotaRepository,
     QuotaService,
     ClientTextQuotaService,
+    ClientSessionQuotaService,
+    AppSessionQuotaService,
     {
       provide: QUOTA_LIMITS,
       inject: [ConfigService],
@@ -27,10 +31,21 @@ import { QUOTA_LIMITS, QuotaService } from './quota.service';
           config.get('APP_REQUESTS_PER_DAY', { infer: true }),
           config.get('TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY', { infer: true }),
           config.get('CLIENT_TEXT_REQUESTS_PER_DAY', { infer: true }),
+          {
+            clientSessionsPerDay: config.get('SESSIONS_PER_CLIENT_PER_DAY', { infer: true }),
+            appSessionsPerDay: config.get('SESSIONS_PER_DAY', { infer: true }),
+            appSummariesPerDay: config.get('SUMMARIES_PER_DAY', { infer: true }),
+          },
         );
       },
     },
   ],
-  exports: [QuotaService, ClientTextQuotaService, QUOTA_LIMITS],
+  exports: [
+    QuotaService,
+    ClientTextQuotaService,
+    ClientSessionQuotaService,
+    AppSessionQuotaService,
+    QUOTA_LIMITS,
+  ],
 })
 export class QuotaModule {}

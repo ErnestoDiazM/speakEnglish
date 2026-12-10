@@ -1,4 +1,7 @@
 import 'reflect-metadata';
+import { MAX_OUTPUT_TOKENS } from '../conversation/conversation.constants';
+import { HINT_MAX_OUTPUT_TOKENS } from '../hint/hint.constants';
+import { SUMMARY_MAX_OUTPUT_TOKENS } from '../sessions/sessions.constants';
 import { validateEnv } from './env.validation';
 
 const validEnv = { WEB_ORIGIN: 'http://localhost:3000', DATABASE_URL: 'postgresql://u:p@h:5432/d' };
@@ -13,7 +16,7 @@ describe('validateEnv', () => {
     expect(env.QUOTA_OVERRIDES).toBeUndefined();
     expect(env.LLM_PROVIDERS).toBe('groq,gemini,openrouter');
     expect(env.LLM_TIMEOUT_MS).toBe(30_000);
-    expect(env.LLM_MAX_TOKENS).toBe(600);
+    expect(env.LLM_MAX_TOKENS).toBe(1500);
     expect(env.TRUST_PROXY_HOPS).toBe(0);
     expect(env.CHAT_RATE_LIMIT_PER_HOUR).toBe(20);
     expect(env.CHAT_MAX_CONCURRENT).toBe(10);
@@ -168,5 +171,59 @@ describe('validateEnv', () => {
     ['negative TRUST_PROXY_HOPS', { ...validEnv, TRUST_PROXY_HOPS: '-1' }],
   ])('rejects %s', (_name, env) => {
     expect(() => validateEnv(env)).toThrow('Invalid environment variables');
+  });
+
+  it('defaults and parses the session settings', () => {
+    const env = validateEnv(validEnv);
+
+    expect(env.SESSIONS_PER_CLIENT_PER_DAY).toBe(10);
+    expect(env.SESSIONS_PER_DAY).toBe(2000);
+    expect(env.SESSION_RATE_LIMIT_PER_HOUR).toBe(20);
+    expect(env.SUMMARIES_PER_DAY).toBe(100);
+    expect(env.SESSION_RETENTION_DAYS).toBe(7);
+    expect(env.RETENTION_ENABLED).toBe(true);
+
+    const custom = validateEnv({
+      ...validEnv,
+      SESSIONS_PER_CLIENT_PER_DAY: '3',
+      SESSIONS_PER_DAY: '50',
+      SESSION_RATE_LIMIT_PER_HOUR: '5',
+      SUMMARIES_PER_DAY: '0',
+      SESSION_RETENTION_DAYS: '30',
+      RETENTION_ENABLED: 'false',
+    });
+    expect(custom.SESSIONS_PER_CLIENT_PER_DAY).toBe(3);
+    expect(custom.SESSIONS_PER_DAY).toBe(50);
+    expect(custom.SESSION_RATE_LIMIT_PER_HOUR).toBe(5);
+    expect(custom.SUMMARIES_PER_DAY).toBe(0);
+    expect(custom.SESSION_RETENTION_DAYS).toBe(30);
+    expect(custom.RETENTION_ENABLED).toBe(false);
+  });
+
+  it('keeps every per-call output cap under the default LLM_MAX_TOKENS', () => {
+    const { LLM_MAX_TOKENS } = validateEnv(validEnv);
+
+    expect(LLM_MAX_TOKENS).toBe(1500);
+    expect(SUMMARY_MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(LLM_MAX_TOKENS);
+    expect(MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(LLM_MAX_TOKENS);
+    expect(HINT_MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(LLM_MAX_TOKENS);
+  });
+
+  it.each([
+    ['SESSIONS_PER_CLIENT_PER_DAY of 0', { SESSIONS_PER_CLIENT_PER_DAY: '0' }],
+    ['SESSIONS_PER_CLIENT_PER_DAY above 1000', { SESSIONS_PER_CLIENT_PER_DAY: '1001' }],
+    ['SESSIONS_PER_DAY of 0', { SESSIONS_PER_DAY: '0' }],
+    ['SESSIONS_PER_DAY above 1000000', { SESSIONS_PER_DAY: '1000001' }],
+    ['QUOTA_OVERRIDES touching the app session cap', { QUOTA_OVERRIDES: '{"app:*:SESSIONS":1}' }],
+    ['SESSION_RATE_LIMIT_PER_HOUR below 1', { SESSION_RATE_LIMIT_PER_HOUR: '0' }],
+    ['negative SUMMARIES_PER_DAY', { SUMMARIES_PER_DAY: '-1' }],
+    ['SUMMARIES_PER_DAY above 100000', { SUMMARIES_PER_DAY: '100001' }],
+    ['SESSION_RETENTION_DAYS of 0', { SESSION_RETENTION_DAYS: '0' }],
+    ['SESSION_RETENTION_DAYS above 365', { SESSION_RETENTION_DAYS: '366' }],
+    ['RETENTION_ENABLED not a boolean', { RETENTION_ENABLED: 'yes' }],
+    ['QUOTA_OVERRIDES touching the session cap', { QUOTA_OVERRIDES: '{"client:*:SESSIONS":1}' }],
+    ['QUOTA_OVERRIDES touching the summary cap', { QUOTA_OVERRIDES: '{"app:*:SUMMARIES":1}' }],
+  ])('rejects %s', (_name, extra) => {
+    expect(() => validateEnv({ ...validEnv, ...extra })).toThrow('Invalid environment variables');
   });
 });
