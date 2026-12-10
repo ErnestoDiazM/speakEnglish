@@ -15,3 +15,26 @@ export {
   MAX_HINT_SUGGESTION_CHARS,
 } from './hint';
 export type { HintKind, HintRequest, HintResponse } from './hint';
+export {
+  MAX_SESSION_TURNS,
+  MAX_SUMMARY_ACHIEVEMENTS,
+  MAX_SUMMARY_ERROR_EXAMPLES,
+  MAX_SUMMARY_PATTERN_CHARS,
+  MAX_SUMMARY_PRACTICE_PHRASES,
+  MAX_SUMMARY_RECURRING_ERRORS,
+  MAX_SUMMARY_TEXT_CHARS,
+  MIN_SUMMARY_PRACTICE_PHRASES,
+  SESSION_TOKEN_HEADER,
+  SUMMARY_SOURCES,
+  SessionSummaryModelOutputSchema,
+  SessionSummarySchema,
+  summarizeCorrections,
+} from './session';
+export type {
+  CreateSessionRequest,
+  CreateSessionResponse,
+  RecurringError,
+  SessionSummary,
+  SessionSummaryModelOutput,
+  SummarySource,
+} from './session';
