@@ -106,6 +106,6 @@ function buildProviders(config: Config): ReadonlyMap<LlmProviderName, LlmProvide
       },
     },
   ],
-  exports: [LlmRouterService],
+  exports: [LlmRouterService, ExhaustionRegistry],
 })
 export class LlmModule {}
