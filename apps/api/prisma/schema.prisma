@@ -21,3 +21,36 @@ model QuotaUsage {
   @@unique([provider, model, metric, day])
   @@map("quota_usage")
 }
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  /// SHA-256 (hex) of the session token; the token itself is never stored.
+  tokenHash String
+  scenario  String
+  level     String
+  createdAt DateTime  @default(now())
+  /// Bumped with every stored turn; the retention job deletes by it.
+  updatedAt DateTime  @updatedAt
+  endedAt   DateTime?
+  /// Cached SessionSummary (only source "llm").
+  summary   Json?
+  turns     Turn[]
+
+  @@index([updatedAt])
+  @@map("sessions")
+}
+
+model Turn {
+  id          Int      @id @default(autoincrement())
+  sessionId   String   @db.Uuid
+  /// 1-based order inside the session.
+  position    Int
+  userText    String
+  /// Shape of CorrectionsSchema; null = the model gave no corrections.
+  corrections Json?
+  createdAt   DateTime @default(now())
+  session     Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, position])
+  @@map("turns")
+}

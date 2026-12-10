@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { SESSION_TOKEN_HEADER } from '@speak/shared';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import { requestIdMiddleware } from './common/request-id.middleware';
@@ -19,8 +20,11 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser('json', { limit: MAX_JSON_BODY });
   app.use(helmet());
   // Retry-After is not a CORS-safelisted header: the web app needs it to tell when quota returns.
+  // X-Session-Token is not safelisted either, so the preflight must allow it; the list is explicit
+  // (content-type for the JSON bodies) instead of echoing whatever the preflight asks for.
   app.enableCors({
     origin: config.get('WEB_ORIGIN', { infer: true }),
+    allowedHeaders: ['content-type', SESSION_TOKEN_HEADER],
     exposedHeaders: ['Retry-After'],
   });
   app.useGlobalPipes(
