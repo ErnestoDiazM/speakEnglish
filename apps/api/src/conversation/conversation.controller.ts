@@ -27,20 +27,27 @@ export class ConversationController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
-    const release = this.concurrency.acquire(normalizeClientIp(request.ip));
+    const clientKey = normalizeClientIp(request.ip);
+    const release = this.concurrency.acquire(clientKey);
     try {
-      await writeTutorStream(this.replyTo(dto), response);
+      await writeTutorStream(this.replyTo(dto, clientKey), response);
     } finally {
       release();
     }
   }
 
-  private replyTo(dto: ChatRequestDto): AsyncGenerator<TutorStreamEvent, void, void> {
-    return this.conversation.reply({
-      scenario: dto.scenario,
-      level: dto.level,
-      history: dto.history,
-      userText: dto.userText,
-    });
+  private replyTo(
+    dto: ChatRequestDto,
+    clientKey: string,
+  ): AsyncGenerator<TutorStreamEvent, void, void> {
+    return this.conversation.reply(
+      {
+        scenario: dto.scenario,
+        level: dto.level,
+        history: dto.history,
+        userText: dto.userText,
+      },
+      clientKey,
+    );
   }
 }
