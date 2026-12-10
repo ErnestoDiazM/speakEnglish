@@ -16,7 +16,7 @@ import { createDemoStreamer, DEMO_LABEL, DEMO_STEPS } from '@/lib/demo-script';
 import { isPending, type InputSource } from '@/lib/exchange';
 import { afterSeconds } from '@/lib/format';
 import { SUGGESTED_TURNS } from '@/lib/limits';
-import { SCENARIO_INFO } from '@/lib/scenarios';
+import { SCENARIO_INFO, homeHref } from '@/lib/scenarios';
 import { createSessionStreamer } from '@/lib/session-streamer';
 import { localSummary } from '@/lib/summary';
 import { Banner } from '../banner';
@@ -41,20 +41,35 @@ const ACTION_LABEL: Record<ErrorAction, string> = {
 interface PracticeScreenProps {
   scenario: Scenario;
   level: Level;
+  /** El alumno activo guardar sus frases (solo vale con consentimiento). Fijo en toda la pantalla. */
+  saveText: boolean;
+  /** Hay consentimiento vigente para enviar voz y texto a los proveedores de IA. */
+  hasConsent: boolean;
+  /** Arranca en la charla de ejemplo (la URL trae `modo=demo`). */
+  startInDemo: boolean;
 }
 
-export function PracticeScreen({ scenario, level }: PracticeScreenProps) {
+export function PracticeScreen({
+  scenario,
+  level,
+  saveText,
+  hasConsent,
+  startInDemo,
+}: PracticeScreenProps) {
   const router = useRouter();
   const info = SCENARIO_INFO[scenario];
 
   const [view, setView] = useState<'chat' | 'summary'>('chat');
   // Sesion de la API: perezosa, solo en memoria; el modo demo nunca la crea.
   const [live] = useState(() =>
-    createSessionStreamer({
-      create: (request, signal) => createSession(request, signal),
-      stream: streamChat,
-      remove: (session) => deleteSession(session),
-    }),
+    createSessionStreamer(
+      {
+        create: (request, signal) => createSession(request, signal),
+        stream: streamChat,
+        remove: (session) => deleteSession(session),
+      },
+      { persist: saveText },
+    ),
   );
   const viewRef = useRef(view);
   useEffect(() => {
@@ -68,11 +83,13 @@ export function PracticeScreen({ scenario, level }: PracticeScreenProps) {
     [live],
   );
   const [summarySession, setSummarySession] = useState<SessionCredentials | null>(null);
-  const [demoStreamer, setDemoStreamer] = useState<TutorStreamer | null>(null);
+  const [demoStreamer, setDemoStreamer] = useState<TutorStreamer | null>(() =>
+    startInDemo ? createDemoStreamer() : null,
+  );
   const demo = demoStreamer !== null;
 
-  const [mode, setMode] = useState<'voice' | 'text'>('voice');
-  const [draft, setDraft] = useState('');
+  const [mode, setMode] = useState<'voice' | 'text'>(startInDemo ? 'text' : 'voice');
+  const [draft, setDraft] = useState(startInDemo ? (DEMO_STEPS[0]?.userLine ?? '') : '');
   const [draftSource, setDraftSource] = useState<InputSource>('typed');
   const [helper, setHelper] = useState<string | null>(null);
   const [focusToken, setFocusToken] = useState(0);
@@ -206,6 +223,11 @@ export function PracticeScreen({ scenario, level }: PracticeScreenProps) {
   }
 
   function exitDemo() {
+    if (!hasConsent) {
+      // Sin consentimiento no hay conversacion real: se vuelve al inicio a pedirlo.
+      router.push(homeHref(scenario, level));
+      return;
+    }
     resetConversation();
     setDemoStreamer(null);
     setQuota(null);
@@ -375,6 +397,7 @@ export function PracticeScreen({ scenario, level }: PracticeScreenProps) {
         <SessionSummary
           local={localSummary(exchanges)}
           session={summarySession}
+          demo={demo}
           canListen={speech.supported}
           onListen={listen}
           onSessionDeleted={() => live.discard()}
