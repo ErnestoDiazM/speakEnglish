@@ -1,16 +1,16 @@
 # Contexto de build: RAIZ del monorepo.
 #   docker build -f apps/api/Dockerfile -t speak-api .
-ARG NODE_VERSION=24-alpine
+# Imagen base fijada por version y digest; Dependabot (docker) propone las actualizaciones.
 
 # 1) Subconjunto del monorepo que necesita @speak/api
-FROM node:${NODE_VERSION} AS pruner
+FROM node:24.24.0-alpine3.25@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS pruner
 WORKDIR /repo
 RUN npm install -g turbo@2.11.14
 COPY . .
 RUN turbo prune @speak/api --docker
 
 # 2) Build completo (con devDependencies)
-FROM node:${NODE_VERSION} AS builder
+FROM node:24.24.0-alpine3.25@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS builder
 WORKDIR /repo
 COPY --from=pruner /repo/out/json/ .
 RUN npm ci
@@ -20,13 +20,13 @@ COPY --from=pruner /repo/tsconfig.base.json ./
 RUN npx turbo run build --filter=@speak/api
 
 # 3) Solo dependencias de produccion
-FROM node:${NODE_VERSION} AS deps
+FROM node:24.24.0-alpine3.25@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS deps
 WORKDIR /repo
 COPY --from=pruner /repo/out/json/ .
 RUN npm ci --omit=dev && npm cache clean --force
 
 # 4) Runtime minimo, no root
-FROM node:${NODE_VERSION} AS runner
+FROM node:24.24.0-alpine3.25@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runner
 ENV NODE_ENV=production PORT=3001
 # tini as PID 1 forwards SIGTERM; without it the `sh -c` below would ignore it during the migration.
 RUN apk add --no-cache tini
