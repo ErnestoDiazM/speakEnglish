@@ -24,12 +24,20 @@ the app must never exceed any provider's daily free quota. Free limits change wi
 - **Fallback chains:**
   - Chat: Groq `openai/gpt-oss-20b` → Groq `openai/gpt-oss-120b` → Gemini Flash-Lite →
     OpenRouter `:free`.
-  - Speech to text: Groq Whisper → Gemini (audio input) → browser Web Speech API.
+  - Speech to text: Groq Whisper (`whisper-large-v3-turbo`) → browser Web Speech API. Gemini was
+    ruled out for server-side STT: its OpenAI-compatible endpoint only accepts wav/mp3, browsers
+    record webm/opus or mp4, and converting would need ffmpeg (a heavy extra dependency in the
+    image). When Groq has no quota or answers 429, the API replies 429 `QUOTA_EXHAUSTED` with
+    `Retry-After` and the frontend switches to the Web Speech API.
   - Text to speech: browser `speechSynthesis` (no quota).
   - All exhausted: a friendly "today's free quota is used up" response with `Retry-After`.
 - **Allow-list of free models** in code; the API refuses to start if a configured model is not on it.
 - **Savings:** global daily cap, per-IP throttling, audio ≤ 30 s per turn, bounded `max_tokens`,
-  only the last N turns sent as context. CI uses a fake provider and blocks outbound network.
+  a daily audio cap per client (quota provider `client`, keyed by a truncated HMAC-SHA256 of the IP,
+  never the IP itself; `TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY`, default 600 s, answers 429
+  `CLIENT_DAILY_LIMIT`; the hash is an HMAC with `CLIENT_HASH_SECRET`; old client rows are purged
+  in phase 4), only the last N turns sent as context. CI uses a fake provider and
+  blocks outbound network.
 
 ## Alternatives considered
 - **In-memory counters**: lost on restart and wrong with more than one replica.
