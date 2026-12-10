@@ -54,3 +54,14 @@ export function ebmlBytes(docType: string): Buffer {
 export function mp4BytesWithBrand(brand: string): Buffer {
   return Buffer.from([...mp4Header(brand), ...PADDING]);
 }
+
+/** Canonical 44-byte WAV header plus `seconds` of silence at `byteRate` bytes per second. */
+export function wavOf(seconds: number, byteRate = 32_000): { buffer: Buffer; format: 'wav' } {
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(byteRate, 28);
+  header.write('data', 36, 'ascii');
+  return { buffer: Buffer.concat([header, Buffer.alloc(seconds * byteRate)]), format: 'wav' };
+}

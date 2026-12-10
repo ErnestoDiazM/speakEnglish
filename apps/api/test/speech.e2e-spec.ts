@@ -127,8 +127,8 @@ describe('POST /api/transcribe (e2e)', () => {
     await post().attach('audio', Buffer.alloc(0), webm).expect(415);
   });
 
-  it('answers 413 PAYLOAD_TOO_LARGE in the common format above 512 KB', async () => {
-    const big = Buffer.concat([audioBytes('webm'), Buffer.alloc(512 * 1024)]);
+  it('answers 413 PAYLOAD_TOO_LARGE in the common format above 300 KB', async () => {
+    const big = Buffer.concat([audioBytes('webm'), Buffer.alloc(300 * 1024)]);
 
     const res = await post().attach('audio', big, webm).expect(413);
 
@@ -136,10 +136,10 @@ describe('POST /api/transcribe (e2e)', () => {
     expect(typeof res.body.requestId).toBe('string');
   });
 
-  it('accepts a file of exactly 512 KB', async () => {
+  it('accepts a file of exactly 300 KB', async () => {
     const edge = Buffer.concat([
       audioBytes('webm'),
-      Buffer.alloc(512 * 1024 - audioBytes('webm').length),
+      Buffer.alloc(300 * 1024 - audioBytes('webm').length),
     ]);
 
     await post().attach('audio', edge, webm).expect(200);

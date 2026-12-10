@@ -120,7 +120,7 @@ Banner de sistema: fondo `surface-container`, barra izquierda 4 px `secondary`, 
 ## 6. Fallbacks de entrada y audio propio
 
 - Orden: (1) MediaRecorder + `/api/transcribe`; (2) si `/api/transcribe` da 429 o no hay MediaRecorder y existe `SpeechRecognition`/`webkitSpeechRecognition`: dictado (`lang='en-US'`, `interimResults` en el textarea, texto plano) con aviso "Dictado del navegador (puede enviar el audio a su proveedor)"; (3) teclado, siempre disponible y vía accesible principal. Cuota de chat agotada bloquea voz y envío y ofrece demo. Un 429 de transcribe no bloquea el chat.
-- MediaRecorder: elegir con `isTypeSupported` entre `audio/webm;codecs=opus`, `audio/mp4`, `audio/ogg;codecs=opus`; `audioBitsPerSecond` 32 000 (30 s ≈ 120 KB, bajo el límite de 512 KB); `track.stop()` al terminar.
+- MediaRecorder: elegir con `isTypeSupported` entre `audio/webm;codecs=opus`, `audio/mp4`, `audio/ogg;codecs=opus`; `audioBitsPerSecond` 32 000 (30 s ≈ 120 KB, bajo el límite de 300 KB); `track.stop()` al terminar.
 - **"OÍR TU VOZ" [D]**: el blob de cada grabación se conserva en memoria con `URL.createObjectURL`, solo para reproducirlo localmente (nunca se reenvía ni se guarda). Máx. los últimos 8 turnos (~1 MB); se revoca al exceder, al terminar la sesión y al desmontar. Al dictar con SpeechRecognition no hay blob y la pill no aparece. Actualiza la regla anterior de "descartar el blob tras la respuesta".
 
 ## 7. Accesibilidad

@@ -20,10 +20,12 @@ import {
   secondsUntilQuotaReset,
 } from '../quota/quota.domain';
 import { QuotaService } from '../quota/quota.service';
+import { estimateAudioSeconds } from './audio-duration';
 import {
   AUDIO_TOO_LONG_CODE,
   MAX_ACCEPTED_AUDIO_SECONDS,
   MAX_AUDIO_SECONDS,
+  MAX_BILLED_AUDIO_SECONDS,
   MIN_BILLED_AUDIO_SECONDS,
   NO_SPEECH_DETECTED_CODE,
   UNSUPPORTED_AUDIO_CODE,
@@ -70,6 +72,7 @@ export class SpeechService {
       this.logger.warn('Speech-to-text provider is not configured');
       throw new AllProvidersExhaustedError(SHORT_WAIT_SECONDS);
     }
+    this.assertNotTooLong(estimateAudioSeconds(audio));
     const blocked = this.exhaustion.remainingSeconds(this.entry);
     if (blocked > 0) {
       throw new AllProvidersExhaustedError(blocked);
@@ -160,16 +163,19 @@ export class SpeechService {
 
   /**
    * At least MIN_BILLED_AUDIO_SECONDS. A duration above the reservation is billed in full (the
-   * provider really consumed it); an unknown duration counts as the whole reservation.
+   * provider really consumed it) but never above MAX_BILLED_AUDIO_SECONDS, the longest any
+   * accepted file can plausibly last; an unknown duration counts as the whole reservation.
    */
   private billedSeconds(durationSeconds: number | undefined): number {
     if (durationSeconds === undefined) {
       return MAX_AUDIO_SECONDS;
     }
-    return Math.max(Math.ceil(durationSeconds), MIN_BILLED_AUDIO_SECONDS);
+    const seconds = Math.max(Math.ceil(durationSeconds), MIN_BILLED_AUDIO_SECONDS);
+    return Math.min(seconds, MAX_BILLED_AUDIO_SECONDS);
   }
 
-  private toTranscription({ text, durationSeconds }: ProviderTranscription): Transcription {
+  /** Rejects with 422 before any quota is reserved or the provider is called. */
+  private assertNotTooLong(durationSeconds: number | undefined): void {
     if (durationSeconds !== undefined && durationSeconds > MAX_ACCEPTED_AUDIO_SECONDS) {
       throw new CodedHttpException(
         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -177,6 +183,10 @@ export class SpeechService {
         `Audio is longer than ${MAX_AUDIO_SECONDS} seconds.`,
       );
     }
+  }
+
+  private toTranscription({ text, durationSeconds }: ProviderTranscription): Transcription {
+    this.assertNotTooLong(durationSeconds);
     const trimmed = text.trim();
     if (trimmed === '') {
       throw new CodedHttpException(

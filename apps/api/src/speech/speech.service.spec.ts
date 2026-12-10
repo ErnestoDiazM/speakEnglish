@@ -1,5 +1,5 @@
 import { HttpException } from '@nestjs/common';
-import { audioBytes } from '../../test/audio-fixtures';
+import { audioBytes, wavOf } from '../../test/audio-fixtures';
 import { hashClientKey } from '../common/client-tracker';
 import { RetryAfterHttpException } from '../common/retry-after-http.exception';
 import { ExhaustionRegistry } from '../llm/exhaustion-registry';
@@ -11,6 +11,7 @@ import {
 } from '../llm/llm.errors';
 import type { QuotaMetric, QuotaTicket } from '../quota/quota.domain';
 import type { QuotaService } from '../quota/quota.service';
+import { MAX_BILLED_AUDIO_SECONDS } from './speech.constants';
 import { SpeechService } from './speech.service';
 import type {
   ProviderTranscription,
@@ -177,6 +178,42 @@ describe('SpeechService', () => {
       expect(consumedOf('app', 'REQUESTS')).toBe(1);
     },
   );
+
+  it('rejects a WAV longer than 30.5 s before reserving quota or calling the provider', async () => {
+    const { quota } = fakeQuota();
+    const { provider } = fakeProvider({ text: 'never', durationSeconds: 3 });
+
+    const error = await failureOf(
+      new SpeechService(quota, exhaustion, provider, SECRET).transcribe(wavOf(31), CLIENT),
+    );
+
+    expect((error as HttpException).getStatus()).toBe(422);
+    expect((error as { code: string }).code).toBe('AUDIO_TOO_LONG');
+    expect(quota.reserve).not.toHaveBeenCalled();
+    expect(provider.transcribe).not.toHaveBeenCalled();
+  });
+
+  it('accepts a WAV of exactly 30 s', async () => {
+    const { quota } = fakeQuota();
+    const { provider } = fakeProvider({ text: 'ok', durationSeconds: 30 });
+
+    await expect(
+      new SpeechService(quota, exhaustion, provider, SECRET).transcribe(wavOf(30), CLIENT),
+    ).resolves.toMatchObject({ text: 'ok' });
+  });
+
+  it('caps what is billed at the longest plausible duration of an accepted file', async () => {
+    const { quota, consumedOf } = fakeQuota();
+    const { provider } = fakeProvider({ text: 'bogus', durationSeconds: 100_000 });
+
+    await failureOf(
+      new SpeechService(quota, exhaustion, provider, SECRET).transcribe(AUDIO, CLIENT),
+    );
+
+    expect(consumedOf('groq', 'AUDIO_SECONDS')).toBe(MAX_BILLED_AUDIO_SECONDS);
+    expect(consumedOf('client', 'AUDIO_SECONDS')).toBe(MAX_BILLED_AUDIO_SECONDS);
+    expect(MAX_BILLED_AUDIO_SECONDS).toBe(205);
+  });
 
   it('accepts 30.5 s exactly', async () => {
     const { quota } = fakeQuota();
