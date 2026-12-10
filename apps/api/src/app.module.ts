@@ -10,6 +10,8 @@ import { HealthModule } from './health/health.module';
 import { LlmModule } from './llm/llm.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { QuotaModule } from './quota/quota.module';
+import { SpeechController } from './speech/speech.controller';
+import { SpeechModule } from './speech/speech.module';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -36,6 +38,12 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
             limit: config.get('CHAT_RATE_LIMIT_PER_HOUR', { infer: true }),
             skipIf: (context) => context.getClass() !== ConversationController,
           },
+          {
+            name: 'transcribe',
+            ttl: ONE_HOUR_MS,
+            limit: config.get('TRANSCRIBE_RATE_LIMIT_PER_HOUR', { infer: true }),
+            skipIf: (context) => context.getClass() !== SpeechController,
+          },
         ],
       }),
     }),
@@ -43,6 +51,7 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
     QuotaModule,
     LlmModule,
     ConversationModule,
+    SpeechModule,
     HealthModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
