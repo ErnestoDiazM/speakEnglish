@@ -29,3 +29,17 @@ export class AllProvidersExhaustedError extends Error {
     this.name = 'AllProvidersExhaustedError';
   }
 }
+
+/**
+ * The STT provider refused the file itself (HTTP 400/413/415/422): nothing was processed, so no
+ * audio was consumed. Not a quota or availability problem.
+ */
+export class ProviderRejectedInputError extends Error {
+  constructor(
+    readonly provider: LlmProviderName,
+    readonly status: number,
+  ) {
+    super(`${provider} rejected the input (HTTP ${status})`);
+    this.name = 'ProviderRejectedInputError';
+  }
+}

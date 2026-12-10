@@ -1,6 +1,14 @@
-import { BadRequestException, type ArgumentsHost, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  type ArgumentsHost,
+  HttpStatus,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { AllProvidersExhaustedError } from '../llm/llm.errors';
 import { AllExceptionsFilter } from './all-exceptions.filter';
+import { CodedHttpException } from './coded-http.exception';
+import { RetryAfterHttpException } from './retry-after-http.exception';
 
 function buildHost(headersSent = false): {
   host: ArgumentsHost;
@@ -35,6 +43,23 @@ describe('AllExceptionsFilter', () => {
       statusCode: 404,
       code: 'NOT_FOUND',
       message: 'Nothing here',
+      requestId: 'req-1',
+    });
+  });
+
+  it('uses the own code of a CodedHttpException', () => {
+    const { host, status, json } = buildHost();
+
+    filter.catch(
+      new CodedHttpException(HttpStatus.UNPROCESSABLE_ENTITY, 'AUDIO_TOO_LONG', 'Too long'),
+      host,
+    );
+
+    expect(status).toHaveBeenCalledWith(422);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 422,
+      code: 'AUDIO_TOO_LONG',
+      message: 'Too long',
       requestId: 'req-1',
     });
   });
@@ -80,6 +105,21 @@ describe('AllExceptionsFilter', () => {
       message: expect.stringContaining('quota'),
       requestId: 'req-1',
     });
+  });
+
+  it('answers a RetryAfterHttpException with its status, code and Retry-After', () => {
+    const { host, status, json, setHeader } = buildHost();
+
+    filter.catch(
+      new RetryAfterHttpException(HttpStatus.TOO_MANY_REQUESTS, 'CLIENT_DAILY_LIMIT', 'Limit', 900),
+      host,
+    );
+
+    expect(status).toHaveBeenCalledWith(429);
+    expect(setHeader).toHaveBeenCalledWith('Retry-After', '900');
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 429, code: 'CLIENT_DAILY_LIMIT', message: 'Limit' }),
+    );
   });
 
   it('ends the response without writing JSON when headers were already sent', () => {
