@@ -13,11 +13,12 @@ export default function HomePage() {
             Elige una situación. El personaje responde en inglés y te corrige en español.
           </p>
           <p className="max-w-[40ch] text-[0.9375rem] text-on-surface-variant">
-            Tu voz se envía a un servicio externo para transcribirla y no se guarda. Las frases que
-            envías y sus correcciones se guardan 7 días para armar tu resumen, y puedes borrarlas
-            desde el resumen. Si usas el dictado de respaldo del navegador, el audio puede ir al
-            proveedor del navegador (p. ej. Google en Chrome). Demo gratuita con cuota diaria. No
-            compartas datos personales.
+            Tu voz se envía a un servicio externo para transcribirla y no se guarda. Lo que dices o
+            escribes llega a proveedores de IA gratuitos (Groq, Google, OpenRouter), que pueden
+            usarlo para mejorar sus modelos. Las frases que envías y sus correcciones se guardan 7
+            días para armar tu resumen, y puedes borrarlas desde el resumen. Si usas el dictado de
+            respaldo del navegador, el audio puede ir al proveedor del navegador (p. ej. Google en
+            Chrome). Demo gratuita con cuota diaria. No compartas datos personales.
           </p>
           {REPO_URL ? (
             <a
