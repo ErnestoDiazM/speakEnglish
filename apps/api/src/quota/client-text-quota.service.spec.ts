@@ -49,4 +49,12 @@ describe('ClientTextQuotaService', () => {
 
     expect(quota.settle).toHaveBeenCalledWith(TICKET, consumed);
   });
+
+  it('releases a reservation without consuming anything', async () => {
+    const { quota, service } = build(TICKET);
+
+    await service.release(TICKET);
+
+    expect(quota.settle).toHaveBeenCalledWith(TICKET, 0);
+  });
 });

@@ -13,6 +13,8 @@ import { QuotaRepository } from './quota.repository';
 
 export const QUOTA_LIMITS = Symbol('QUOTA_LIMITS');
 
+const MS_PER_DAY = 86_400_000;
+
 @Injectable()
 export class QuotaService {
   private readonly logger = new Logger(QuotaService.name);
@@ -66,6 +68,16 @@ export class QuotaService {
     } catch (error) {
       this.logger.error(`Could not settle quota ${quotaLimitKey(ticket)}: ${String(error)}`);
     }
+  }
+
+  /**
+   * Deletes usage rows older than `daysToKeep` days (UTC). Keep at least 2 so the day of a provider
+   * that resets in a time zone behind UTC (Gemini) is never purged while it is still current.
+   * Throws QuotaStoreUnavailableError if the store is down; returns the rows deleted.
+   */
+  async purgeOlderThan(daysToKeep: number, now: Date = new Date()): Promise<number> {
+    const cutoff = new Date(now.getTime() - daysToKeep * MS_PER_DAY);
+    return this.guardStore(() => this.repository.deleteBefore(cutoff.toISOString().slice(0, 10)));
   }
 
   private currentDay(provider: QuotaProvider): QuotaDay {

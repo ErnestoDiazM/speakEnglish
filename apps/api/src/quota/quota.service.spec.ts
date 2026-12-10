@@ -7,7 +7,7 @@ import { QuotaService } from './quota.service';
 const GROQ_MODEL = 'openai/gpt-oss-20b';
 
 describe('QuotaService', () => {
-  let repository: { tryReserve: jest.Mock; settle: jest.Mock };
+  let repository: { tryReserve: jest.Mock; settle: jest.Mock; deleteBefore: jest.Mock };
 
   const build = (overrides?: string, clientAudioSeconds?: number): QuotaService =>
     new QuotaService(
@@ -16,7 +16,11 @@ describe('QuotaService', () => {
     );
 
   beforeEach(() => {
-    repository = { tryReserve: jest.fn().mockResolvedValue(true), settle: jest.fn() };
+    repository = {
+      tryReserve: jest.fn().mockResolvedValue(true),
+      settle: jest.fn(),
+      deleteBefore: jest.fn().mockResolvedValue(4),
+    };
     jest.useFakeTimers().setSystemTime(new Date('2026-03-10T03:00:00.000Z'));
   });
 
@@ -143,5 +147,17 @@ describe('QuotaService', () => {
     repository.settle.mockRejectedValue(new Error('down'));
 
     await expect(service.settle(ticket!, 10)).resolves.toBeUndefined();
+  });
+
+  it('purges usage rows older than N days (UTC) through the repository', async () => {
+    await expect(build().purgeOlderThan(3)).resolves.toBe(4);
+
+    expect(repository.deleteBefore).toHaveBeenCalledWith('2026-03-07');
+  });
+
+  it('fails with a 503 error when the purge cannot reach the store', async () => {
+    repository.deleteBefore.mockRejectedValue(new Error('connection refused'));
+
+    await expect(build().purgeOlderThan(3)).rejects.toBeInstanceOf(QuotaStoreUnavailableError);
   });
 });

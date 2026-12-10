@@ -104,4 +104,48 @@ describe('quota limits', () => {
   it('never lets overrides decide the global app cap', () => {
     expect(resolveQuotaLimits('{"openrouter:*:REQUESTS":1}', 300).get('app:*:REQUESTS')).toBe(300);
   });
+
+  it('adds the session caps: a client wildcard for SESSIONS and the app cap for SUMMARIES', () => {
+    const limits = resolveQuotaLimits(undefined, 300, 600, 120, {
+      clientSessionsPerDay: 10,
+      appSummariesPerDay: 100,
+    });
+
+    expect(
+      findQuotaLimit(limits, { provider: 'client', model: 'abc123', metric: 'SESSIONS' }),
+    ).toBe(10);
+    expect(limits.get('app:*:SUMMARIES')).toBe(100);
+    const bare = resolveQuotaLimits(undefined, 300, 600, 120);
+    expect(bare.has('client:*:SESSIONS')).toBe(false);
+    expect(bare.has('app:*:SUMMARIES')).toBe(false);
+  });
+
+  it.each(['{"client:*:SESSIONS":1}', '{"client:abcdef0123456789:SESSIONS":1}'])(
+    'never lets QUOTA_OVERRIDES touch the client session cap (%s)',
+    (raw) => {
+      expect(() => parseQuotaOverrides(raw)).toThrow(/SESSIONS_PER_CLIENT_PER_DAY/);
+    },
+  );
+
+  it('never lets QUOTA_OVERRIDES touch the global summary cap', () => {
+    expect(() => parseQuotaOverrides('{"app:*:SUMMARIES":1}')).toThrow(/SUMMARIES_PER_DAY/);
+  });
+
+  it('adds the global session cap under app:*:SESSIONS and never lets QUOTA_OVERRIDES touch it', () => {
+    const limits = resolveQuotaLimits(undefined, 300, 600, 120, { appSessionsPerDay: 2000 });
+
+    expect(limits.get('app:*:SESSIONS')).toBe(2000);
+    expect(resolveQuotaLimits(undefined, 300).has('app:*:SESSIONS')).toBe(false);
+    expect(() => parseQuotaOverrides('{"app:*:SESSIONS":1}')).toThrow(/SESSIONS_PER_DAY/);
+  });
+
+  it('never lets overrides decide the session caps', () => {
+    const limits = resolveQuotaLimits('{"openrouter:*:REQUESTS":1}', 300, 600, 120, {
+      clientSessionsPerDay: 10,
+      appSummariesPerDay: 100,
+    });
+
+    expect(limits.get('client:*:SESSIONS')).toBe(10);
+    expect(limits.get('app:*:SUMMARIES')).toBe(100);
+  });
 });

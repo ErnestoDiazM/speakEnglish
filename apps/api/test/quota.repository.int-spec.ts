@@ -69,4 +69,15 @@ describe('QuotaRepository (integration, real PostgreSQL)', () => {
       consumed: 0,
     });
   });
+
+  it('deletes only the rows of days before the given one', async () => {
+    const old = { ...KEY, day: '2020-01-01' };
+    expect(await repository.tryReserve({ ...old, amount: 1, limit: 10 })).toBe(true);
+    expect(await reserve(1, 10)).toBe(true);
+
+    await repository.deleteBefore('2020-01-02');
+
+    expect(await repository.getUsage(old)).toEqual({ reserved: 0, consumed: 0 });
+    expect(await repository.getUsage({ ...KEY, day: DAY })).toEqual({ reserved: 1, consumed: 0 });
+  });
 });
