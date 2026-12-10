@@ -11,6 +11,7 @@ import { SessionRepository } from '../src/sessions/session.repository';
 import { hashSessionToken } from '../src/sessions/session-token';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
+  chatAnonymous,
   chatAs,
   collectBody,
   eventNames,
@@ -170,24 +171,28 @@ describe('sessions API (e2e)', () => {
       expect(await turnsOf(session.sessionId)).toEqual([]);
     });
 
-    it('answers 400 without sessionId, with an invalid one or without the token header', async () => {
+    it('answers 400 INVALID_SESSION_CREDENTIALS with only the id, only the token or a malformed token', async () => {
       const session = await startSession(app);
       const post = () => http().post('/api/chat').set(SESSION_TOKEN_HEADER, session.token);
 
-      const missing = await post().send(validBody).expect(400);
-      const invalid = await post()
-        .send({ ...validBody, sessionId: 'not-a-uuid' })
-        .expect(400);
-      const noToken = await http()
-        .post('/api/chat')
-        .send({ sessionId: session.sessionId, ...validBody })
-        .expect(400);
+      const onlyToken = await post().send(validBody).expect(400);
+      const onlyId = await chatAnonymous(app, { sessionId: session.sessionId, ...validBody }).expect(
+        400,
+      );
       const badToken = await chatAs(app, { ...session, token: 'bad token!' }).expect(400);
 
-      for (const res of [missing, invalid, noToken, badToken]) {
-        expect(res.body).toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
+      for (const res of [onlyToken, onlyId, badToken]) {
+        expect(res.body).toMatchObject({ statusCode: 400, code: 'INVALID_SESSION_CREDENTIALS' });
       }
       expect(await turnsOf(session.sessionId)).toEqual([]);
+    });
+
+    it('answers 400 BAD_REQUEST for a sessionId that is not a UUID', async () => {
+      const session = await startSession(app);
+
+      const res = await chatAs(app, { ...session, sessionId: 'not-a-uuid' }).expect(400);
+
+      expect(res.body).toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
     });
 
     it('answers the same 404 for a wrong token and an unknown id (no existence oracle)', async () => {
@@ -220,6 +225,23 @@ describe('sessions API (e2e)', () => {
       const res = await chatAs(app, session).expect(409);
 
       expect(res.body).toMatchObject({ statusCode: 409, code: 'SESSION_CLOSED' });
+    });
+  });
+
+  describe('POST /api/chat without a session (storage is opt-in)', () => {
+    it('answers the same stream and stores nothing', async () => {
+      const appendTurn = jest.spyOn(repository, 'appendTurn');
+
+      const res = await chatAnonymous(app).buffer(true).parse(collectBody).expect(200);
+
+      expect(eventNames(res.body as unknown as string)).toEqual([
+        'delta',
+        'delta',
+        'corrections',
+        'done',
+      ]);
+      expect(appendTurn).not.toHaveBeenCalled();
+      appendTurn.mockRestore();
     });
   });
 

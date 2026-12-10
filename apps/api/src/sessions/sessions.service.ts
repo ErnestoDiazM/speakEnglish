@@ -3,7 +3,13 @@ import { Injectable } from '@nestjs/common';
 import { AppSessionQuotaService } from '../quota/app-session-quota.service';
 import { ClientSessionQuotaService } from '../quota/client-session-quota.service';
 import type { QuotaTicket } from '../quota/quota.domain';
-import { sessionClosed, sessionFull, sessionNotFound } from './session.errors';
+import {
+  invalidSessionCredentials,
+  sessionClosed,
+  sessionFull,
+  sessionNotFound,
+} from './session.errors';
+import { isValidSessionToken } from './sessions.constants';
 import { SessionRepository } from './session.repository';
 import { generateSessionToken, hashSessionToken } from './session-token';
 import type { CreatedSession, SessionRecord } from './session.types';
@@ -72,6 +78,25 @@ export class SessionsService {
       throw sessionFull();
     }
     return session;
+  }
+
+  /**
+   * Persistence is opt-in: id and token are all-or-nothing. Both present authorizes the turn like
+   * authorizeForTurn; both absent returns null (answer without storing); anything else, including a
+   * malformed token, is 400 INVALID_SESSION_CREDENTIALS.
+   */
+  async authorizeOptionalTurn(
+    sessionId: string | null | undefined,
+    rawToken: string | string[] | undefined,
+  ): Promise<SessionRecord | null> {
+    const hasId = typeof sessionId === 'string';
+    if (!hasId && rawToken === undefined) {
+      return null;
+    }
+    if (!hasId || !isValidSessionToken(rawToken)) {
+      throw invalidSessionCredentials();
+    }
+    return this.authorizeForTurn(sessionId, rawToken);
   }
 
   /** Marks the session as finished; it accepts no more turns. */

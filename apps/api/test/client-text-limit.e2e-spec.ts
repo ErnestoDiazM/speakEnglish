@@ -13,7 +13,7 @@ import { AllProvidersExhaustedError } from '../src/llm/llm.errors';
 import { LlmRouterService } from '../src/llm/llm-router.service';
 import type { ChatInput, RoutedChatStream } from '../src/llm/llm.types';
 import { QuotaService } from '../src/quota/quota.service';
-import { chatAs, collectBody, startSession } from './chat-test-utils';
+import { chatAnonymous, chatAs, collectBody, startSession } from './chat-test-utils';
 import { validBody as hintBody, validAnswer } from './hint-test-utils';
 
 const DAILY_LIMIT = 2;
@@ -95,6 +95,17 @@ describe('per-client daily text cap (e2e)', () => {
 
     expect(res.body).toMatchObject({ statusCode: 429, code: 'CLIENT_DAILY_LIMIT' });
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+    expect(routerCalls).toBe(2);
+  });
+
+  it('chat without a session: spends the same allowance as chat with a session', async () => {
+    await chatAnonymous(app).buffer(true).parse(collectBody).expect(200);
+    await chat().expect(200);
+    expect(routerCalls).toBe(2);
+
+    const res = await chatAnonymous(app).expect(429);
+
+    expect(res.body).toMatchObject({ statusCode: 429, code: 'CLIENT_DAILY_LIMIT' });
     expect(routerCalls).toBe(2);
   });
 

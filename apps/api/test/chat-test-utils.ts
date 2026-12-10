@@ -79,6 +79,11 @@ export async function startSession(
   return res.body as CreateSessionResponse;
 }
 
+/** POST /api/chat without session id or token: answered, never stored (ADR 0006). */
+export function chatAnonymous(app: NestExpressApplication, body: object = validBody) {
+  return request(app.getHttpServer()).post('/api/chat').send(body);
+}
+
 /** POST /api/chat as the given session: the id goes in the body and the token in its header. */
 export function chatAs(
   app: NestExpressApplication,
