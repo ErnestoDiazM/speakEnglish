@@ -7,8 +7,10 @@ import {
   IsUrl,
   Max,
   Min,
+  MinLength,
   Validate,
   validateSync,
+  ValidateIf,
   ValidatorConstraint,
   type ValidatorConstraintInterface,
 } from 'class-validator';
@@ -102,6 +104,37 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(1)
   CHAT_MAX_CONCURRENT: number = 10;
+
+  /** Stricter per-IP limit for POST /api/transcribe, on top of the global one. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  TRANSCRIBE_RATE_LIMIT_PER_HOUR: number = 30;
+
+  /** Transcriptions running at the same time, across all clients (each client also gets only one). */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  TRANSCRIBE_MAX_CONCURRENT: number = 5;
+
+  /**
+   * Secret that salts the client hash stored in the quota table (HMAC-SHA256). Required, at least
+   * 32 characters, in production; elsewhere optional (see SpeechModule). Never logged.
+   */
+  @ValidateIf(
+    (env: EnvironmentVariables) =>
+      env.NODE_ENV === 'production' || env.CLIENT_HASH_SECRET !== undefined,
+  )
+  @IsString()
+  @MinLength(32)
+  CLIENT_HASH_SECRET?: string;
+
+  /** Audio seconds one client (IP, IPv6 as /64) may transcribe per UTC day. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(86_400)
+  TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY: number = 600;
 
   /**
    * Proxies in front of the API whose X-Forwarded-For is trusted. 0 = none (the safe default).

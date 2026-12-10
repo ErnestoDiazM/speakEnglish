@@ -64,6 +64,30 @@ describe('validateEnv', () => {
     expect(env.LLM_MAX_TOKENS).toBe(300);
   });
 
+  it('defaults the per-client daily audio cap to 600 s and accepts up to 86400', () => {
+    expect(validateEnv(validEnv).TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY).toBe(600);
+    expect(
+      validateEnv({ ...validEnv, TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY: '86400' })
+        .TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY,
+    ).toBe(86_400);
+  });
+
+  it('makes CLIENT_HASH_SECRET optional outside production and accepts 32+ characters', () => {
+    expect(validateEnv(validEnv).CLIENT_HASH_SECRET).toBeUndefined();
+    expect(validateEnv({ ...validEnv, NODE_ENV: 'test' }).CLIENT_HASH_SECRET).toBeUndefined();
+    const secret = 'x'.repeat(32);
+    expect(
+      validateEnv({ ...validEnv, NODE_ENV: 'production', CLIENT_HASH_SECRET: secret })
+        .CLIENT_HASH_SECRET,
+    ).toBe(secret);
+  });
+
+  it('does not echo the CLIENT_HASH_SECRET value in the validation error', () => {
+    expect(() => validateEnv({ ...validEnv, CLIENT_HASH_SECRET: 'tooshortsecret' })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining('tooshortsecret') }),
+    );
+  });
+
   it('does not verify free models by default under test (no network)', () => {
     expect(validateEnv(validEnv).LLM_VERIFY_FREE_MODELS).toBe(false);
   });
@@ -98,6 +122,17 @@ describe('validateEnv', () => {
     ['LLM_VERIFY_FREE_MODELS not a boolean', { ...validEnv, LLM_VERIFY_FREE_MODELS: 'yes' }],
     ['LLM_TIMEOUT_MS too small', { ...validEnv, LLM_TIMEOUT_MS: '10' }],
     ['LLM_MAX_TOKENS above 4096', { ...validEnv, LLM_MAX_TOKENS: '5000' }],
+    ['production without CLIENT_HASH_SECRET', { ...validEnv, NODE_ENV: 'production' }],
+    [
+      'production with a short CLIENT_HASH_SECRET',
+      { ...validEnv, NODE_ENV: 'production', CLIENT_HASH_SECRET: 'short' },
+    ],
+    ['a short CLIENT_HASH_SECRET in dev', { ...validEnv, CLIENT_HASH_SECRET: 'short' }],
+    ['client audio cap of 0', { ...validEnv, TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY: '0' }],
+    [
+      'client audio cap above a day',
+      { ...validEnv, TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY: '86401' },
+    ],
     ['QUOTA_OVERRIDES not JSON', { ...validEnv, QUOTA_OVERRIDES: 'nope' }],
     ['QUOTA_OVERRIDES unknown provider', { ...validEnv, QUOTA_OVERRIDES: '{"x:m:REQUESTS":1}' }],
     ['QUOTA_OVERRIDES negative value', { ...validEnv, QUOTA_OVERRIDES: '{"groq:m:TOKENS":-1}' }],

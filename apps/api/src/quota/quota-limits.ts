@@ -1,6 +1,7 @@
 import {
   ANY_MODEL,
   APP_QUOTA_PROVIDER,
+  CLIENT_QUOTA_PROVIDER,
   isQuotaMetric,
   isQuotaProvider,
   type QuotaKey,
@@ -21,6 +22,21 @@ const APP_REQUESTS_KEY = quotaLimitKey({
   model: ANY_MODEL,
   metric: 'REQUESTS',
 });
+
+const CLIENT_AUDIO_SECONDS_KEY = quotaLimitKey({
+  provider: CLIENT_QUOTA_PROVIDER,
+  model: ANY_MODEL,
+  metric: 'AUDIO_SECONDS',
+});
+
+/**
+ * Budget of a quota key. The `client` provider has one wildcard budget (`client:*:metric`) shared
+ * by every client hash; any other key must match exactly.
+ */
+export function findQuotaLimit(limits: QuotaLimits, key: QuotaKey): number | undefined {
+  const lookup = key.provider === CLIENT_QUOTA_PROVIDER ? { ...key, model: ANY_MODEL } : key;
+  return limits.get(quotaLimitKey(lookup));
+}
 
 /**
  * Default daily budgets at about 80 % of the free tier. CEILING VALUES NOT CONFIRMED: review them at
@@ -58,6 +74,11 @@ function isValidLimitKey(key: string): boolean {
 function assertLowersDefault(key: string, value: number): void {
   if (key === APP_REQUESTS_KEY) {
     throw new Error(`QUOTA_OVERRIDES cannot set "${key}": use APP_REQUESTS_PER_DAY`);
+  }
+  if (key.startsWith(`${CLIENT_QUOTA_PROVIDER}:`)) {
+    throw new Error(
+      `QUOTA_OVERRIDES cannot set "${key}": use TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY`,
+    );
   }
   const defaultValue = DEFAULT_QUOTA_LIMITS[key];
   if (defaultValue === undefined) {
@@ -105,14 +126,22 @@ export function overriddenQuotaKeys(overridesJson: string | undefined): string[]
 }
 
 /**
- * Defaults, then QUOTA_OVERRIDES (lower only), plus the global app cap from `appRequestsPerDay`.
- * Without it the app cap has no budget and every LLM call is refused (fail closed).
+ * Defaults, then QUOTA_OVERRIDES (lower only), plus the global app cap from `appRequestsPerDay`
+ * and the per-client audio cap from `clientAudioSecondsPerDay`. Without them those caps have no
+ * budget and the calls they guard are refused (fail closed).
  */
 export function resolveQuotaLimits(
   overridesJson: string | undefined,
   appRequestsPerDay?: number,
+  clientAudioSecondsPerDay?: number,
 ): QuotaLimits {
   const overrides = overridesJson === undefined ? {} : parseQuotaOverrides(overridesJson);
   const appCap = appRequestsPerDay === undefined ? {} : { [APP_REQUESTS_KEY]: appRequestsPerDay };
-  return new Map(Object.entries({ ...DEFAULT_QUOTA_LIMITS, ...overrides, ...appCap }));
+  const clientCap =
+    clientAudioSecondsPerDay === undefined
+      ? {}
+      : { [CLIENT_AUDIO_SECONDS_KEY]: clientAudioSecondsPerDay };
+  return new Map(
+    Object.entries({ ...DEFAULT_QUOTA_LIMITS, ...overrides, ...appCap, ...clientCap }),
+  );
 }

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { type QuotaLimits, quotaLimitKey } from './quota-limits';
+import { findQuotaLimit, type QuotaLimits, quotaLimitKey } from './quota-limits';
 import {
   PROVIDER_RESET_TIME_ZONES,
   type QuotaDay,
@@ -37,7 +37,7 @@ export class QuotaService {
       throw new RangeError('Quota amount must be a positive integer');
     }
     const key: QuotaKey = { provider, model, metric };
-    const limit = this.limits.get(quotaLimitKey(key)) ?? 0;
+    const limit = findQuotaLimit(this.limits, key) ?? 0;
     if (limit === 0) {
       return null;
     }

@@ -1,7 +1,14 @@
-import { APP_QUOTA_PROVIDER, type QuotaProvider } from '../quota/quota.domain';
+import {
+  APP_QUOTA_PROVIDER,
+  CLIENT_QUOTA_PROVIDER,
+  type QuotaProvider,
+} from '../quota/quota.domain';
 
-/** Providers that can serve chat requests (everything that has a quota except the app cap). */
-export type LlmProviderName = Exclude<QuotaProvider, typeof APP_QUOTA_PROVIDER>;
+/** Providers that can serve chat requests (everything with a quota except the app and client caps). */
+export type LlmProviderName = Exclude<
+  QuotaProvider,
+  typeof APP_QUOTA_PROVIDER | typeof CLIENT_QUOTA_PROVIDER
+>;
 
 export const LLM_PROVIDER_NAMES: readonly LlmProviderName[] = ['groq', 'gemini', 'openrouter'];
 
