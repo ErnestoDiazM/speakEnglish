@@ -1,14 +1,18 @@
 import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ClientHashModule } from '../common/client-hash.module';
 import type { EnvironmentVariables } from '../config/env.validation';
+import { ClientTextQuotaService } from './client-text-quota.service';
 import { overriddenQuotaKeys, resolveQuotaLimits } from './quota-limits';
 import { QuotaRepository } from './quota.repository';
 import { QUOTA_LIMITS, QuotaService } from './quota.service';
 
 @Module({
+  imports: [ClientHashModule],
   providers: [
     QuotaRepository,
     QuotaService,
+    ClientTextQuotaService,
     {
       provide: QUOTA_LIMITS,
       inject: [ConfigService],
@@ -22,10 +26,11 @@ import { QUOTA_LIMITS, QuotaService } from './quota.service';
           overrides,
           config.get('APP_REQUESTS_PER_DAY', { infer: true }),
           config.get('TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY', { infer: true }),
+          config.get('CLIENT_TEXT_REQUESTS_PER_DAY', { infer: true }),
         );
       },
     },
   ],
-  exports: [QuotaService, QUOTA_LIMITS],
+  exports: [QuotaService, ClientTextQuotaService, QUOTA_LIMITS],
 })
 export class QuotaModule {}

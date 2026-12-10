@@ -17,6 +17,13 @@ describe('validateEnv', () => {
     expect(env.TRUST_PROXY_HOPS).toBe(0);
     expect(env.CHAT_RATE_LIMIT_PER_HOUR).toBe(20);
     expect(env.CHAT_MAX_CONCURRENT).toBe(10);
+    expect(env.HINT_RATE_LIMIT_PER_HOUR).toBe(10);
+  });
+
+  it('parses HINT_RATE_LIMIT_PER_HOUR', () => {
+    expect(
+      validateEnv({ ...validEnv, HINT_RATE_LIMIT_PER_HOUR: '7' }).HINT_RATE_LIMIT_PER_HOUR,
+    ).toBe(7);
   });
 
   it('parses CHAT_RATE_LIMIT_PER_HOUR and CHAT_MAX_CONCURRENT', () => {
@@ -70,6 +77,14 @@ describe('validateEnv', () => {
       validateEnv({ ...validEnv, TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY: '86400' })
         .TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY,
     ).toBe(86_400);
+  });
+
+  it('defaults the per-client daily text cap to 120 and accepts 1..10000', () => {
+    expect(validateEnv(validEnv).CLIENT_TEXT_REQUESTS_PER_DAY).toBe(120);
+    expect(
+      validateEnv({ ...validEnv, CLIENT_TEXT_REQUESTS_PER_DAY: '10000' })
+        .CLIENT_TEXT_REQUESTS_PER_DAY,
+    ).toBe(10_000);
   });
 
   it('makes CLIENT_HASH_SECRET optional outside production and accepts 32+ characters', () => {
@@ -133,6 +148,8 @@ describe('validateEnv', () => {
       'client audio cap above a day',
       { ...validEnv, TRANSCRIBE_CLIENT_AUDIO_SECONDS_PER_DAY: '86401' },
     ],
+    ['client text cap of 0', { ...validEnv, CLIENT_TEXT_REQUESTS_PER_DAY: '0' }],
+    ['client text cap above 10000', { ...validEnv, CLIENT_TEXT_REQUESTS_PER_DAY: '10001' }],
     ['QUOTA_OVERRIDES not JSON', { ...validEnv, QUOTA_OVERRIDES: 'nope' }],
     ['QUOTA_OVERRIDES unknown provider', { ...validEnv, QUOTA_OVERRIDES: '{"x:m:REQUESTS":1}' }],
     ['QUOTA_OVERRIDES negative value', { ...validEnv, QUOTA_OVERRIDES: '{"groq:m:TOKENS":-1}' }],
@@ -144,6 +161,7 @@ describe('validateEnv', () => {
     ['QUOTA_OVERRIDES app cap', { ...validEnv, QUOTA_OVERRIDES: '{"app:*:REQUESTS":1}' }],
     ['APP_REQUESTS_PER_DAY above 2e9', { ...validEnv, APP_REQUESTS_PER_DAY: '2000000001' }],
     ['CHAT_RATE_LIMIT_PER_HOUR below 1', { ...validEnv, CHAT_RATE_LIMIT_PER_HOUR: '0' }],
+    ['HINT_RATE_LIMIT_PER_HOUR below 1', { ...validEnv, HINT_RATE_LIMIT_PER_HOUR: '0' }],
     ['CHAT_MAX_CONCURRENT below 1', { ...validEnv, CHAT_MAX_CONCURRENT: '0' }],
     ['CHAT_MAX_CONCURRENT not a number', { ...validEnv, CHAT_MAX_CONCURRENT: 'many' }],
     ['TRUST_PROXY_HOPS above 5', { ...validEnv, TRUST_PROXY_HOPS: '6' }],
