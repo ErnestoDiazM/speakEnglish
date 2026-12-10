@@ -1,7 +1,7 @@
 # Solo desarrollo local. En produccion la base es un servicio de Dokploy (ver ADR 0004).
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine3.25@sha256:6317944d81b1119052f9ebacec92ed738d545f44a543ab7898d083f9591db5e5
     restart: unless-stopped
     environment:
       POSTGRES_USER: speak

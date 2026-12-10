@@ -2,19 +2,19 @@
 #   docker build -f apps/web/Dockerfile -t speak-web \
 #     --build-arg NEXT_PUBLIC_API_URL=https://api.example.com \
 #     --build-arg NEXT_PUBLIC_REPO_URL=https://github.com/<usuario>/<repo> .
+# Imagen base fijada por version y digest; Dependabot (docker) propone las actualizaciones.
 # NEXT_PUBLIC_API_URL es OBLIGATORIA: se embebe en el bundle y fija el connect-src de la CSP; sin ella
 # la web quedaria apuntando a localhost. El build falla con un mensaje claro si falta o no es una URL.
 # NEXT_PUBLIC_REPO_URL es opcional (enlace "Ver codigo"; sin ella no se muestra).
 # Ambas son publicas (quedan en el bundle del navegador): nunca poner secretos aqui.
-ARG NODE_VERSION=24-alpine
 
-FROM node:${NODE_VERSION} AS pruner
+FROM node:24.24.0-alpine3.25@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS pruner
 WORKDIR /repo
 RUN npm install -g turbo@2.11.14
 COPY . .
 RUN turbo prune @speak/web --docker
 
-FROM node:${NODE_VERSION} AS builder
+FROM node:24.24.0-alpine3.25@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS builder
 WORKDIR /repo
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_REPO_URL=
@@ -31,7 +31,7 @@ COPY --from=pruner /repo/tsconfig.base.json ./
 # public/ es opcional en el repo; se garantiza para que el COPY del runner no falle
 RUN mkdir -p apps/web/public && npx turbo run build --filter=@speak/web
 
-FROM node:${NODE_VERSION} AS runner
+FROM node:24.24.0-alpine3.25@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runner
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \

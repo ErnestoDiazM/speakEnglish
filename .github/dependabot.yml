@@ -15,3 +15,25 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # Imagenes base de los Dockerfiles (node) y de docker-compose.yml (postgres), fijadas por digest.
+  - package-ecosystem: docker
+    directories:
+      - /apps/api
+      - /apps/web
+    schedule:
+      interval: monthly
+    groups:
+      docker-images:
+        patterns: ['*']
+    ignore:
+      # Node 24 es la version LTS del proyecto (.nvmrc): no saltar de major automaticamente.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # La base es Postgres 17 (ADR 0004): los majors se migran a mano.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
