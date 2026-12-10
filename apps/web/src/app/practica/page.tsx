@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { PracticeScreen } from '@/components/practice/practice-screen';
+import { PracticeGate } from '@/components/practice/practice-gate';
 import { parseLevel, parseScenario } from '@/lib/scenarios';
 
 export const metadata = { title: 'Charla en vivo · arIA' };
@@ -14,5 +14,5 @@ export default async function PracticePage({
   const scenario = parseScenario(params.escenario);
   const level = parseLevel(params.nivel);
   if (!scenario || !level) redirect('/');
-  return <PracticeScreen scenario={scenario} level={level} />;
+  return <PracticeGate scenario={scenario} level={level} demoRequested={params.modo === 'demo'} />;
 }

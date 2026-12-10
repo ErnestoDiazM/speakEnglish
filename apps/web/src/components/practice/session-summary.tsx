@@ -4,15 +4,25 @@ import type { RecurringError, SessionSummary as SessionSummaryData } from '@spea
 import { useEffect, useRef } from 'react';
 import { useSessionSummary } from '@/hooks/use-session-summary';
 import type { SessionCredentials } from '@/lib/api/chat';
+import {
+  SUMMARY_DELETED,
+  SUMMARY_SAVED_BODY,
+  SUMMARY_SAVED_TITLE,
+  SUMMARY_UNSAVED_BODY,
+  SUMMARY_UNSAVED_TITLE,
+} from '@/lib/privacy-copy';
 import { summaryLine } from '@/lib/summary';
 import { CheckIcon, VolumeIcon } from '../icons';
+import { PrivacyLink } from '../privacy-link';
 import { btnOutline, btnPill, btnPrimary, column, shell } from '../ui';
 
 interface SessionSummaryProps {
   /** Resumen local: se pinta al instante y la API lo enriquece. */
   local: SessionSummaryData;
-  /** Sesion guardada en la API; null en modo demo (no se llama a la API ni hay nada que borrar). */
+  /** Sesion guardada en la API; null si no se guardo nada (demo, o el alumno no activo guardar). */
   session: SessionCredentials | null;
+  /** Charla de ejemplo: no se muestra la seccion de privacidad (no hay nada que guardar ni enviar). */
+  demo: boolean;
   canListen: boolean;
   onListen: (text: string) => void;
   onSessionDeleted: () => void;
@@ -100,6 +110,7 @@ function RecurringErrorCard({ error, canListen, onListen }: RecurringErrorCardPr
 export function SessionSummary({
   local,
   session,
+  demo,
   canListen,
   onListen,
   onSessionDeleted,
@@ -210,19 +221,20 @@ export function SessionSummary({
             </button>
           </div>
 
-          {session ? (
+          {!demo ? (
             <section
               aria-labelledby="privacidad"
               className="flex flex-col gap-3 border-t border-outline-variant pt-6"
             >
               <h2 id="privacidad" className={sectionLabel}>
-                Tu sesión guardada
+                {session ? SUMMARY_SAVED_TITLE : SUMMARY_UNSAVED_TITLE}
               </h2>
-              <p className="max-w-[56ch] text-[0.9375rem] text-on-surface-variant">
-                Tus frases y correcciones se guardan 7 días para armar este resumen. Puedes
-                borrarlas ahora.
-              </p>
-              {canDelete ? (
+              {!session || canDelete ? (
+                <p className="max-w-[56ch] text-[0.9375rem] text-on-surface-variant">
+                  {session ? SUMMARY_SAVED_BODY : SUMMARY_UNSAVED_BODY}
+                </p>
+              ) : null}
+              {session && canDelete ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -234,19 +246,24 @@ export function SessionSummary({
                   {deletion.status === 'deleting' ? 'Borrando…' : 'Borrar mi sesión'}
                 </button>
               ) : null}
-              <p
-                role="status"
-                className={
-                  deletion.status === 'deleted' || deletion.status === 'failed'
-                    ? 'text-[0.9375rem] text-on-surface'
-                    : 'sr-only'
-                }
-              >
-                {deletion.status === 'deleted'
-                  ? 'Listo: tu sesión se borró del servidor.'
-                  : deletion.status === 'failed'
-                    ? deletion.message
-                    : ''}
+              {session ? (
+                <p
+                  role="status"
+                  className={
+                    deletion.status === 'deleted' || deletion.status === 'failed'
+                      ? 'text-[0.9375rem] text-on-surface'
+                      : 'sr-only'
+                  }
+                >
+                  {deletion.status === 'deleted'
+                    ? SUMMARY_DELETED
+                    : deletion.status === 'failed'
+                      ? deletion.message
+                      : ''}
+                </p>
+              ) : null}
+              <p className="text-[0.9375rem]">
+                <PrivacyLink />
               </p>
             </section>
           ) : null}

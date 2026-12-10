@@ -1,8 +1,20 @@
+import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
+import { PrivacyLink } from '@/components/privacy-link';
 import { SetupForm } from '@/components/setup-form';
 import { REPO_URL } from '@/lib/config';
+import { HOME_NOTICE_BEFORE } from '@/lib/privacy-copy';
+import { parseLevel, parseScenario } from '@/lib/scenarios';
 
-export default function HomePage() {
+/** `searchParams` es una Promise en Next 16. Situacion y nivel llegan al volver desde /practica. */
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const initialScenario = parseScenario(params.escenario) ?? undefined;
+  const initialLevel = parseLevel(params.nivel) ?? undefined;
   return (
     <>
       <Header />
@@ -13,12 +25,7 @@ export default function HomePage() {
             Elige una situación. El personaje responde en inglés y te corrige en español.
           </p>
           <p className="max-w-[40ch] text-[0.9375rem] text-on-surface-variant">
-            Tu voz se envía a un servicio externo para transcribirla y no se guarda. Lo que dices o
-            escribes llega a proveedores de IA gratuitos (Groq, Google, OpenRouter), que pueden
-            usarlo para mejorar sus modelos. Las frases que envías y sus correcciones se guardan 7
-            días para armar tu resumen, y puedes borrarlas desde el resumen. Si usas el dictado de
-            respaldo del navegador, el audio puede ir al proveedor del navegador (p. ej. Google en
-            Chrome). Demo gratuita con cuota diaria. No compartas datos personales.
+            {HOME_NOTICE_BEFORE} <PrivacyLink />.
           </p>
           {REPO_URL ? (
             <a
@@ -31,9 +38,10 @@ export default function HomePage() {
           ) : null}
         </section>
         <section className="md:col-span-7">
-          <SetupForm />
+          <SetupForm initialScenario={initialScenario} initialLevel={initialLevel} />
         </section>
       </main>
+      <Footer />
     </>
   );
 }
