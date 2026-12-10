@@ -2,21 +2,23 @@
 
 import { MAX_USER_TEXT_CHARS, type Level, type Scenario } from '@speak/shared';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useClock, useCountdown } from '@/hooks/use-clock';
 import { useHints } from '@/hooks/use-hints';
 import { useSpeech } from '@/hooks/use-speech';
 import { useTutorChat } from '@/hooks/use-tutor-chat';
 import { useVoiceInput, type VoiceResult } from '@/hooks/use-voice-input';
-import { streamChat, type TutorStreamer } from '@/lib/api/chat';
+import { streamChat, type SessionCredentials, type TutorStreamer } from '@/lib/api/chat';
 import type { ErrorAction, UiError } from '@/lib/api/errors';
+import { createSession, deleteSession } from '@/lib/api/sessions';
 import { AudioStore } from '@/lib/audio-store';
 import { createDemoStreamer, DEMO_LABEL, DEMO_STEPS } from '@/lib/demo-script';
 import { isPending, type InputSource } from '@/lib/exchange';
 import { afterSeconds } from '@/lib/format';
 import { SUGGESTED_TURNS } from '@/lib/limits';
 import { SCENARIO_INFO } from '@/lib/scenarios';
-import { buildSummary } from '@/lib/summary';
+import { createSessionStreamer } from '@/lib/session-streamer';
+import { localSummary } from '@/lib/summary';
 import { Banner } from '../banner';
 import { btnOutline, column, shell } from '../ui';
 import { ContextRow } from './context-row';
@@ -27,14 +29,13 @@ import { PracticeHeader } from './practice-header';
 import { SessionSummary } from './session-summary';
 import { Transcript } from './transcript';
 
-const liveStreamer: TutorStreamer = (request, signal) => streamChat(request, signal);
-
 const ACTION_LABEL: Record<ErrorAction, string> = {
   retry: 'Reintentar',
   demo: 'Probar modo demo',
   write: 'Escribir mi mensaje',
   record: 'Grabar de nuevo',
   dismiss: 'Entendido',
+  finish: 'Terminar charla',
 };
 
 interface PracticeScreenProps {
@@ -47,6 +48,26 @@ export function PracticeScreen({ scenario, level }: PracticeScreenProps) {
   const info = SCENARIO_INFO[scenario];
 
   const [view, setView] = useState<'chat' | 'summary'>('chat');
+  // Sesion de la API: perezosa, solo en memoria; el modo demo nunca la crea.
+  const [live] = useState(() =>
+    createSessionStreamer({
+      create: (request, signal) => createSession(request, signal),
+      stream: streamChat,
+      remove: (session) => deleteSession(session),
+    }),
+  );
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+  // Al salir de la pantalla (p. ej. cambio de situacion) se borra la sesion viva, salvo la del resumen.
+  useEffect(
+    () => () => {
+      if (viewRef.current !== 'summary') live.discard({ deleteRemote: true });
+    },
+    [live],
+  );
+  const [summarySession, setSummarySession] = useState<SessionCredentials | null>(null);
   const [demoStreamer, setDemoStreamer] = useState<TutorStreamer | null>(null);
   const demo = demoStreamer !== null;
 
@@ -74,7 +95,7 @@ export function PracticeScreen({ scenario, level }: PracticeScreenProps) {
   const chat = useTutorChat({
     scenario,
     level,
-    streamer: demoStreamer ?? liveStreamer,
+    streamer: demoStreamer ?? live.stream,
     onStart: () => setLiveStatus(`${info.character} está escribiendo`),
     onDelta: speech.feed,
     onCorrections: (corrections) => {
@@ -160,6 +181,8 @@ export function PracticeScreen({ scenario, level }: PracticeScreenProps) {
   function resetConversation() {
     const urls = chat.exchanges.flatMap((e) => (e.audio ? [e.audio.url] : []));
     chat.reset();
+    // La sesion que se ve en el resumen tiene su propio "Borrar mi sesion": no se toca aqui.
+    live.discard({ deleteRemote: view !== 'summary' });
     voice.stop();
     speech.cancel();
     audioStore.revokeAll();
@@ -239,6 +262,7 @@ export function PracticeScreen({ scenario, level }: PracticeScreenProps) {
     const urls = exchanges.flatMap((e) => (e.audio ? [e.audio.url] : []));
     audioStore.revokeAll();
     chat.dropAudio(urls);
+    setSummarySession(demo ? null : live.credentials());
     setView('summary');
   }
 
@@ -256,6 +280,7 @@ export function PracticeScreen({ scenario, level }: PracticeScreenProps) {
     const failed = exchanges.findLast((e) => e.status === 'failed' || e.status === 'cut');
     setNotice(null);
     if (action === 'demo') enterDemo();
+    else if (action === 'finish') finish();
     else if (action === 'retry' && failed) chat.retry(failed.id);
     else if (action === 'write') {
       setMode('text');
@@ -348,9 +373,11 @@ export function PracticeScreen({ scenario, level }: PracticeScreenProps) {
 
       {view === 'summary' ? (
         <SessionSummary
-          data={buildSummary(exchanges)}
+          local={localSummary(exchanges)}
+          session={summarySession}
           canListen={speech.supported}
           onListen={listen}
+          onSessionDeleted={() => live.discard()}
           onRestart={restart}
           onChangeScenario={() => router.push('/')}
         />
