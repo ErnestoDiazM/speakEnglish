@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './errors';
-import { parseTutorEvent, streamChat, type ChatRequest } from './chat';
+import { parseTutorEvent, streamChat, type ChatRequest, type SessionCredentials } from './chat';
 import { frame, jsonResponse, mockFetch, sseResponse } from './test-helpers';
 
 const request: ChatRequest = { scenario: 'small-talk', level: 'B1', history: [], userText: 'Hi' };
+const session: SessionCredentials = {
+  sessionId: '6f1c2b8e-0d3a-4c1e-9b7a-2f5d8e1a4c33',
+  token: 'tok_abc-123',
+};
 const corrections = {
   original: 'I am agree',
   corrected: 'I agree',
@@ -57,7 +61,7 @@ describe('streamChat', () => {
       ]),
     );
     const events = await collect(
-      streamChat(request, new AbortController().signal, { fetch, baseUrl: 'http://api' }),
+      streamChat(request, session, new AbortController().signal, { fetch, baseUrl: 'http://api' }),
     );
     expect(events).toEqual([
       { type: 'delta', text: 'Nice ' },
@@ -66,7 +70,12 @@ describe('streamChat', () => {
       { type: 'done' },
     ]);
     expect(calls[0]?.url).toBe('http://api/api/chat');
-    expect(JSON.parse(String(calls[0]?.init.body))).toEqual(request);
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      ...request,
+      sessionId: session.sessionId,
+    });
+    expect(calls[0]?.init.headers).toMatchObject({ 'x-session-token': session.token });
+    expect(calls[0]?.init.credentials).toBeUndefined();
   });
 
   it('entrega el evento error del servidor y termina', async () => {
@@ -77,7 +86,9 @@ describe('streamChat', () => {
         frame('delta', { text: 'x' }),
       ]),
     );
-    const events = await collect(streamChat(request, new AbortController().signal, { fetch }));
+    const events = await collect(
+      streamChat(request, session, new AbortController().signal, { fetch }),
+    );
     expect(events.at(-1)).toEqual({ type: 'error', code: 'INTERNAL_ERROR' });
     expect(events).toHaveLength(2);
   });
@@ -86,9 +97,9 @@ describe('streamChat', () => {
     const { fetch } = mockFetch(
       sseResponse([frame('corrections', { corrections: { original: 3 } }), frame('done', {})]),
     );
-    expect(await collect(streamChat(request, new AbortController().signal, { fetch }))).toEqual([
-      { type: 'done' },
-    ]);
+    expect(
+      await collect(streamChat(request, session, new AbortController().signal, { fetch })),
+    ).toEqual([{ type: 'done' }]);
   });
 
   it('un 429 antes del stream lanza ApiError con code y Retry-After', async () => {
@@ -99,7 +110,7 @@ describe('streamChat', () => {
       ),
     );
     await expect(
-      collect(streamChat(request, new AbortController().signal, { fetch })),
+      collect(streamChat(request, session, new AbortController().signal, { fetch })),
     ).rejects.toMatchObject({
       status: 429,
       code: 'QUOTA_EXHAUSTED',
@@ -110,7 +121,7 @@ describe('streamChat', () => {
   it('un stream que se cierra sin done es un corte', async () => {
     const { fetch } = mockFetch(sseResponse([frame('delta', { text: 'Hel' })]));
     await expect(
-      collect(streamChat(request, new AbortController().signal, { fetch })),
+      collect(streamChat(request, session, new AbortController().signal, { fetch })),
     ).rejects.toMatchObject({
       code: 'STREAM_INTERRUPTED',
     });
@@ -118,11 +129,13 @@ describe('streamChat', () => {
 
   it('un fallo de red es ApiError status 0; un abort se propaga tal cual', async () => {
     await expect(
-      collect(streamChat(request, new AbortController().signal, mockFetch(new TypeError('x')))),
+      collect(
+        streamChat(request, session, new AbortController().signal, mockFetch(new TypeError('x'))),
+      ),
     ).rejects.toBeInstanceOf(ApiError);
     const abort = new DOMException('abort', 'AbortError');
     await expect(
-      collect(streamChat(request, new AbortController().signal, mockFetch(abort))),
+      collect(streamChat(request, session, new AbortController().signal, mockFetch(abort))),
     ).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

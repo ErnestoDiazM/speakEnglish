@@ -139,6 +139,39 @@ describe('describeError', () => {
     expect(describeError(new TypeError('boom'), 'chat').kind).toBe('network');
   });
 
+  it('SESSION_NOT_FOUND y SESSION_CLOSED invitan a reintentar con una sesion nueva', () => {
+    const expired = describeError(new ApiError(404, 'SESSION_NOT_FOUND'), 'chat');
+    expect(expired).toMatchObject({ kind: 'session-expired', action: 'retry', tone: 'alert' });
+    expect(expired.message).toBe(
+      'Tu sesión caducó y no pudimos recuperarla. Reintenta para empezar una nueva.',
+    );
+    const closed = describeError(new ApiError(409, 'SESSION_CLOSED'), 'chat');
+    expect(closed).toMatchObject({ kind: 'session-closed', action: 'retry' });
+    expect(closed.message).toBe('Esa sesión ya estaba cerrada. Reintenta para abrir una nueva.');
+  });
+
+  it('SESSION_FULL lleva a Terminar charla y menciona el maximo de turnos', () => {
+    const ui = describeError(new ApiError(409, 'SESSION_FULL'), 'chat');
+    expect(ui).toMatchObject({ kind: 'session-full', action: 'finish' });
+    expect(ui.message).toBe(
+      'Llegaste al máximo de 20 turnos de esta sesión. Termina la charla para ver tu resumen.',
+    );
+  });
+
+  it('SESSION_EMPTY es informativo', () => {
+    const ui = describeError(new ApiError(409, 'SESSION_EMPTY'), 'session');
+    expect(ui).toMatchObject({ kind: 'session-empty', tone: 'status', action: 'dismiss' });
+    expect(ui.message).toBe('Todavía no hay turnos guardados para resumir.');
+  });
+
+  it('CLIENT_DAILY_LIMIT al crear la sesion se muestra como limite de practica del dia', () => {
+    const ui = describeError(new ApiError(429, 'CLIENT_DAILY_LIMIT', 3600), 'chat', opts);
+    expect(ui).toMatchObject({ kind: 'client-limit', action: 'demo' });
+    expect(ui.message).toBe(
+      'Llegaste al límite de práctica de hoy. Vuelve hoy a las 16:00 o prueba el modo demo.',
+    );
+  });
+
   it('nunca muestra el mensaje del servidor', () => {
     const ui = describeError(new ApiError(400, 'BAD_REQUEST'), 'chat');
     expect(ui.kind).toBe('unknown');

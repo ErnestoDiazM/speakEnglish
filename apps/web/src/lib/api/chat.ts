@@ -1,5 +1,6 @@
 import {
   CorrectionsSchema,
+  SESSION_TOKEN_HEADER,
   type ChatTurn,
   type Level,
   type Scenario,
@@ -21,6 +22,12 @@ export interface ChatRequest {
   level: Level;
   history: ChatTurn[];
   userText: string;
+}
+
+/** Credenciales de la sesion: el token solo vive en memoria y viaja en una cabecera. */
+export interface SessionCredentials {
+  sessionId: string;
+  token: string;
 }
 
 /** Una fuente de eventos del tutor: la API real o el guion local del modo demo. */
@@ -60,18 +67,24 @@ export function parseTutorEvent(message: SseMessage): WebTutorEvent | null {
 }
 
 /**
- * POST /api/chat y lectura del stream SSE. Un fallo antes del primer evento lanza ApiError
+ * POST /api/chat y lectura del stream SSE. La sesion va en el cuerpo (`sessionId`) y el token en
+ * la cabecera X-Session-Token. Un fallo antes del primer evento lanza ApiError
  * (HTTP 4xx/5xx); un corte despues lanza ApiError STREAM_INTERRUPTED. El `error` event del
  * servidor se entrega como evento. Termina tras `done` o `error`.
  */
 export async function* streamChat(
   request: ChatRequest,
+  session: SessionCredentials,
   signal: AbortSignal,
   deps?: ApiDeps,
 ): AsyncGenerator<WebTutorEvent, void, void> {
-  const response = await postJson('/api/chat', request, signal, deps, {
-    Accept: 'text/event-stream',
-  });
+  const response = await postJson(
+    '/api/chat',
+    { ...request, sessionId: session.sessionId },
+    signal,
+    deps,
+    { Accept: 'text/event-stream', [SESSION_TOKEN_HEADER]: session.token },
+  );
   if (!response.body) throw new ApiError(0, 'STREAM_INTERRUPTED');
 
   const reader = response.body.getReader();

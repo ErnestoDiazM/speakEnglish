@@ -1,4 +1,4 @@
-import type { ErrorResponse } from '@speak/shared';
+import { MAX_SESSION_TURNS, type ErrorResponse } from '@speak/shared';
 
 /** Segundos de espera por defecto cuando un 429 no trae Retry-After legible. */
 const DEFAULT_COOLDOWN_SECONDS = 15;
@@ -49,7 +49,7 @@ export function parseRetryAfter(value: string | null | undefined, now = Date.now
   return Math.max(0, Math.ceil((date - now) / 1000));
 }
 
-type ErrorSurface = 'chat' | 'transcribe' | 'hint';
+type ErrorSurface = 'chat' | 'transcribe' | 'hint' | 'session';
 
 type ErrorKind =
   | 'quota'
@@ -60,13 +60,17 @@ type ErrorKind =
   | 'audio-too-long'
   | 'no-speech'
   | 'hint-unavailable'
+  | 'session-expired'
+  | 'session-closed'
+  | 'session-full'
+  | 'session-empty'
   | 'mic-denied'
   | 'mic-unavailable'
   | 'network'
   | 'unknown';
 
 /** Accion que ofrece el aviso; la etiqueta la decide el componente. */
-export type ErrorAction = 'retry' | 'demo' | 'write' | 'record' | 'dismiss';
+export type ErrorAction = 'retry' | 'demo' | 'write' | 'record' | 'dismiss' | 'finish';
 
 export interface UiError {
   kind: ErrorKind;
@@ -101,6 +105,14 @@ function kindOf(error: ApiError): ErrorKind {
       return 'audio-too-large';
     case 'HINT_UNAVAILABLE':
       return 'hint-unavailable';
+    case 'SESSION_NOT_FOUND':
+      return 'session-expired';
+    case 'SESSION_CLOSED':
+      return 'session-closed';
+    case 'SESSION_FULL':
+      return 'session-full';
+    case 'SESSION_EMPTY':
+      return 'session-empty';
   }
   if (error.status === 413) return 'audio-too-large';
   if (error.status === 415) return 'audio-unsupported';
@@ -195,6 +207,31 @@ export function describeError(
       };
     case 'hint-unavailable':
       return { ...base, action: 'retry', message: 'No pudimos generar una pista ahora.' };
+    case 'session-expired':
+      return {
+        ...base,
+        action: 'retry',
+        message: 'Tu sesión caducó y no pudimos recuperarla. Reintenta para empezar una nueva.',
+      };
+    case 'session-closed':
+      return {
+        ...base,
+        action: 'retry',
+        message: 'Esa sesión ya estaba cerrada. Reintenta para abrir una nueva.',
+      };
+    case 'session-full':
+      return {
+        ...base,
+        action: 'finish',
+        message: `Llegaste al máximo de ${MAX_SESSION_TURNS} turnos de esta sesión. Termina la charla para ver tu resumen.`,
+      };
+    case 'session-empty':
+      return {
+        ...base,
+        tone: 'status',
+        action: 'dismiss',
+        message: 'Todavía no hay turnos guardados para resumir.',
+      };
     case 'mic-denied':
     case 'mic-unavailable':
       return micError(kind);
