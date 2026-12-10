@@ -84,6 +84,7 @@ export class LlmRouterService {
           model: entry.model,
           messages: input.messages,
           maxTokens,
+          ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
           ...(entry.reasoningEffort ? { reasoningEffort: entry.reasoningEffort } : {}),
         };
         const opened = await this.open(provider, entry, request, reservation, estimate);

@@ -46,6 +46,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         model: request.model,
         messages: request.messages.map(({ role, content }) => ({ role, content })),
         max_tokens: request.maxTokens,
+        ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
         stream: true,
         stream_options: { include_usage: true },
         ...(request.reasoningEffort ? { reasoning_effort: request.reasoningEffort } : {}),

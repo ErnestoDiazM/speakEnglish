@@ -186,6 +186,17 @@ describe('LlmRouterService', () => {
     expect(groq.requests.map((r) => r.maxTokens)).toEqual([600, 50]);
   });
 
+  it('forwards temperature to the provider only when given', async () => {
+    const groq = new FakeProvider('groq');
+    const { router } = build([groq]);
+
+    await collect(router, { ...INPUT, temperature: 0.5 });
+    await collect(router, INPUT);
+
+    expect(groq.requests[0]?.temperature).toBe(0.5);
+    expect(groq.requests[1]).not.toHaveProperty('temperature');
+  });
+
   it.each([
     [0, 1],
     [-3, 1],
