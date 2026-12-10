@@ -38,12 +38,16 @@ function setup(streams: ((session: SessionCredentials) => AsyncIterable<WebTutor
   const create = vi.fn(async () => created.shift() ?? second);
   const used: SessionCredentials[] = [];
   const queue = [...streams];
-  const stream = vi.fn((_request: ChatRequest, session: SessionCredentials) => {
+  const stream = vi.fn((_request: ChatRequest, current: SessionCredentials | null) => {
+    const session = current as SessionCredentials;
     used.push(session);
     return (queue.shift() ?? (() => events(ok)))(session);
   });
   return {
-    streamer: createSessionStreamer({ create, stream, remove: async () => undefined }),
+    streamer: createSessionStreamer(
+      { create, stream, remove: async () => undefined },
+      { persist: true },
+    ),
     create,
     stream,
     used,
@@ -155,7 +159,10 @@ describe('createSessionStreamer', () => {
   it('un fallo al crear la sesion (limite diario) se propaga y no deja sesion', async () => {
     const create = vi.fn().mockRejectedValue(new ApiError(429, 'CLIENT_DAILY_LIMIT', 3600));
     const stream = vi.fn(() => events(ok));
-    const streamer = createSessionStreamer({ create, stream, remove: async () => undefined });
+    const streamer = createSessionStreamer(
+      { create, stream, remove: async () => undefined },
+      { persist: true },
+    );
     await expect(collect(streamer.stream(request, signal))).rejects.toMatchObject({
       code: 'CLIENT_DAILY_LIMIT',
     });
@@ -164,16 +171,72 @@ describe('createSessionStreamer', () => {
   });
 });
 
+describe('persist = false (el alumno no activo guardar sus frases)', () => {
+  function anonymous() {
+    const create = vi.fn(async () => first);
+    const remove = vi.fn(async () => undefined);
+    const stream = vi.fn<
+      (
+        r: ChatRequest,
+        s: SessionCredentials | null,
+        sig: AbortSignal,
+      ) => AsyncIterable<WebTutorEvent>
+    >(() => events(ok));
+    return {
+      streamer: createSessionStreamer({ create, stream, remove }, { persist: false }),
+      create,
+      remove,
+      stream,
+    };
+  }
+
+  it('nunca crea sesion y pasa null al stream, en cada envio', async () => {
+    const { streamer, create, stream } = anonymous();
+
+    expect(await collect(streamer.stream(request, signal))).toEqual(ok);
+    await collect(streamer.stream(request, signal));
+
+    expect(create).not.toHaveBeenCalled();
+    expect(stream).toHaveBeenCalledTimes(2);
+    expect(stream).toHaveBeenNthCalledWith(1, request, null, signal);
+    expect(streamer.credentials()).toBeNull();
+  });
+
+  it('un 404 de sesion no se reintenta ni crea nada: el error se propaga', async () => {
+    const create = vi.fn(async () => first);
+    const stream = vi.fn(() => fails(notFound()));
+    const streamer = createSessionStreamer(
+      { create, stream, remove: async () => undefined },
+      { persist: false },
+    );
+    await expect(collect(streamer.stream(request, signal))).rejects.toMatchObject({
+      code: 'SESSION_NOT_FOUND',
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(stream).toHaveBeenCalledTimes(1);
+  });
+
+  it('discard con deleteRemote no llama a la API (no hay sesion que borrar)', async () => {
+    const { streamer, remove } = anonymous();
+    await collect(streamer.stream(request, signal));
+    streamer.discard({ deleteRemote: true });
+    expect(remove).not.toHaveBeenCalled();
+  });
+});
+
 describe('discard con deleteRemote', () => {
   function withFetch(fetchImpl: typeof fetch) {
     const create = vi.fn(async () => first);
     const stream = vi.fn(() => events(ok));
-    const streamer = createSessionStreamer({
-      create,
-      stream,
-      remove: (session) =>
-        deleteSession(session, undefined, { fetch: fetchImpl, baseUrl: 'http://api.test' }),
-    });
+    const streamer = createSessionStreamer(
+      {
+        create,
+        stream,
+        remove: (session) =>
+          deleteSession(session, undefined, { fetch: fetchImpl, baseUrl: 'http://api.test' }),
+      },
+      { persist: true },
+    );
     return streamer;
   }
 
@@ -218,13 +281,16 @@ describe('discard con deleteRemote', () => {
   });
 
   it('no lanza si remove falla de forma sincrona', async () => {
-    const streamer = createSessionStreamer({
-      create: async () => first,
-      stream: () => events(ok),
-      remove: () => {
-        throw new Error('boom');
+    const streamer = createSessionStreamer(
+      {
+        create: async () => first,
+        stream: () => events(ok),
+        remove: () => {
+          throw new Error('boom');
+        },
       },
-    });
+      { persist: true },
+    );
     await collect(streamer.stream(request, signal));
     expect(() => streamer.discard({ deleteRemote: true })).not.toThrow();
   });
