@@ -9,6 +9,8 @@ import {
 import type { ErrorResponse } from '@speak/shared';
 import type { Request, Response } from 'express';
 import { AllProvidersExhaustedError } from '../llm/llm.errors';
+import { CodedHttpException } from './coded-http.exception';
+import { RetryAfterHttpException } from './retry-after-http.exception';
 import { describeError } from './safe-error-description';
 import { REQUEST_ID_HEADER } from './request-id.middleware';
 
@@ -31,7 +33,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       response.end();
       return;
     }
-    if (exception instanceof AllProvidersExhaustedError) {
+    if (
+      exception instanceof AllProvidersExhaustedError ||
+      exception instanceof RetryAfterHttpException
+    ) {
       response.setHeader('Retry-After', String(exception.retryAfter));
     }
     const body: ErrorResponse = {
@@ -68,9 +73,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   private resolveCode(exception: unknown, statusCode: number): string {
-    return exception instanceof AllProvidersExhaustedError
-      ? QUOTA_EXHAUSTED_CODE
-      : (HttpStatus[statusCode] ?? 'ERROR');
+    if (exception instanceof AllProvidersExhaustedError) {
+      return QUOTA_EXHAUSTED_CODE;
+    }
+    if (exception instanceof CodedHttpException) {
+      return exception.code;
+    }
+    return HttpStatus[statusCode] ?? 'ERROR';
   }
 
   private resolveMessage(exception: unknown): string {
