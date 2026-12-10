@@ -2,6 +2,7 @@
 
 - Estado: Aceptado
 - Fecha: 2026-12-10
+- Amended by ADR 0006 (persistence is opt-in)
 
 ## Contexto
 
