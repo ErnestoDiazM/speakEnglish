@@ -19,6 +19,20 @@ export const FREE_MODEL_ALLOWLIST: ReadonlySet<string> = new Set([
   'openrouter:google/gemma-4-31b-it:free',
 ]);
 
+/**
+ * Allow-list of speech-to-text models known to be free. Separate from the chat one: they are served
+ * by another endpoint and metered in audio seconds. The app refuses to start with anything else.
+ */
+export const STT_FREE_MODEL_ALLOWLIST: ReadonlySet<string> = new Set([
+  'groq:whisper-large-v3-turbo',
+]);
+
+/** The single server-side transcription model (ADR 0003: Gemini cannot take webm/mp4 audio). */
+export const SPEECH_TO_TEXT_ENTRY: ChainEntry = {
+  provider: 'groq',
+  model: 'whisper-large-v3-turbo',
+};
+
 /** Default fallback order (ADR 0003). LLM_PROVIDERS filters and reorders it by provider. */
 export const DEFAULT_CHAIN: readonly ChainEntry[] = [
   { provider: 'groq', model: 'openai/gpt-oss-20b', reasoningEffort: 'low' },
