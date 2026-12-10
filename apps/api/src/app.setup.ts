@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SESSION_TOKEN_HEADER } from '@speak/shared';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { accessLogMiddleware } from './common/access-log.middleware';
 import { requestIdMiddleware } from './common/request-id.middleware';
 import type { EnvironmentVariables } from './config/env.validation';
 
@@ -14,6 +15,7 @@ export function configureApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
 
   app.use(requestIdMiddleware);
+  app.use(accessLogMiddleware);
   // 0 ignores X-Forwarded-For (spoofable); N trusts exactly N proxy hops in front of the API.
   app.set('trust proxy', config.get('TRUST_PROXY_HOPS', { infer: true }));
   app.setGlobalPrefix('api');
