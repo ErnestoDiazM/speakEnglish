@@ -1,7 +1,11 @@
 # Contexto de build: RAIZ del monorepo.
 #   docker build -f apps/web/Dockerfile -t speak-web \
-#     --build-arg NEXT_PUBLIC_API_URL=https://api.example.com .
-# NEXT_PUBLIC_API_URL es publica (queda embebida en el bundle del navegador): nunca poner secretos aqui.
+#     --build-arg NEXT_PUBLIC_API_URL=https://api.example.com \
+#     --build-arg NEXT_PUBLIC_REPO_URL=https://github.com/<usuario>/<repo> .
+# NEXT_PUBLIC_API_URL es OBLIGATORIA: se embebe en el bundle y fija el connect-src de la CSP; sin ella
+# la web quedaria apuntando a localhost. El build falla con un mensaje claro si falta o no es una URL.
+# NEXT_PUBLIC_REPO_URL es opcional (enlace "Ver codigo"; sin ella no se muestra).
+# Ambas son publicas (quedan en el bundle del navegador): nunca poner secretos aqui.
 ARG NODE_VERSION=24-alpine
 
 FROM node:${NODE_VERSION} AS pruner
@@ -12,9 +16,13 @@ RUN turbo prune @speak/web --docker
 
 FROM node:${NODE_VERSION} AS builder
 WORKDIR /repo
-ARG NEXT_PUBLIC_API_URL=http://localhost:3001
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_REPO_URL=
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
+    NEXT_PUBLIC_REPO_URL=${NEXT_PUBLIC_REPO_URL} \
     NEXT_TELEMETRY_DISABLED=1
+# Falla temprano (antes de npm ci) si falta la URL de la API.
+RUN node -e "try{new URL(process.env.NEXT_PUBLIC_API_URL)}catch{console.error('ERROR: falta --build-arg NEXT_PUBLIC_API_URL=https://api.tudominio.com (URL valida de la API). Sin ella la CSP y el cliente apuntarian a localhost.');process.exit(1)}"
 COPY --from=pruner /repo/out/json/ .
 RUN npm ci
 COPY --from=pruner /repo/out/full/ .
