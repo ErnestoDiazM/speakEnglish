@@ -241,8 +241,22 @@
   transition: stroke-dashoffset 260ms cubic-bezier(0.33, 1, 0.68, 1) 40ms;
 }
 
+/* Vista tecnica (<dialog> modal): fondo oscurecido, entrada suave y la pagina detras sin scroll. */
+.architecture-dialog::backdrop {
+  background: rgb(26 28 27 / 0.45);
+}
+.architecture-dialog[open] {
+  animation: surface-enter 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+  /* Reserva el hueco de la barra: al ocultarla, la pagina no salta de lado. */
+  scrollbar-gutter: stable;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-surface-enter,
+  .architecture-dialog[open],
   .animate-record-ring,
   .animate-wave,
   .animate-caret,

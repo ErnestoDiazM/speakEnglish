@@ -1,3 +1,8 @@
+import {
+  ArchitectureCard,
+  ArchitectureHeaderButton,
+  ArchitectureProvider,
+} from '@/components/architecture-dialog';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
 import { PrivacyLink } from '@/components/privacy-link';
@@ -16,14 +21,17 @@ export default async function HomePage({
   const initialScenario = parseScenario(params.escenario) ?? undefined;
   const initialLevel = parseLevel(params.nivel) ?? undefined;
   return (
-    <>
-      <Header />
+    <ArchitectureProvider>
+      <Header>
+        <ArchitectureHeaderButton />
+      </Header>
       <main className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-10 md:grid-cols-12 md:gap-12 md:px-8 md:py-16">
         <section className="flex flex-col gap-5 md:col-span-5">
           <h1 className="font-display text-display text-on-surface">Habla inglés en voz alta.</h1>
           <p className="max-w-[40ch] text-body text-on-surface-variant">
             Elige una situación. El personaje responde en inglés y te corrige en español.
           </p>
+          <ArchitectureCard />
           <p className="max-w-[40ch] text-[0.9375rem] text-on-surface-variant">
             {HOME_NOTICE_BEFORE} <PrivacyLink />.
           </p>
@@ -42,6 +50,6 @@ export default async function HomePage({
         </section>
       </main>
       <Footer />
-    </>
+    </ArchitectureProvider>
   );
 }
