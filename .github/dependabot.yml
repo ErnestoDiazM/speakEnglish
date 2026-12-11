@@ -11,6 +11,9 @@ updates:
       # Types must match the Node 24 runtime: major bumps describe APIs production does not have.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # TypeScript fijado en 6.x: ts-jest y typescript-eslint aun no soportan TS 7.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
