@@ -1,6 +1,6 @@
 # Contexto de build: RAIZ del monorepo.
 #   docker build -f apps/web/Dockerfile -t speak-web \
-#     --build-arg NEXT_PUBLIC_API_URL=https://api.example.com \
+#     --build-arg NEXT_PUBLIC_API_URL=https://speak.example.com \
 #     --build-arg NEXT_PUBLIC_REPO_URL=https://github.com/<usuario>/<repo> .
 # Imagen base fijada por version y digest; Dependabot (docker) propone las actualizaciones.
 # NEXT_PUBLIC_API_URL es OBLIGATORIA: se embebe en el bundle y fija el connect-src de la CSP; sin ella
@@ -22,7 +22,7 @@ ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
     NEXT_PUBLIC_REPO_URL=${NEXT_PUBLIC_REPO_URL} \
     NEXT_TELEMETRY_DISABLED=1
 # Falla temprano (antes de npm ci) si falta la URL de la API.
-RUN node -e "try{new URL(process.env.NEXT_PUBLIC_API_URL)}catch{console.error('ERROR: falta --build-arg NEXT_PUBLIC_API_URL=https://api.tudominio.com (URL valida de la API). Sin ella la CSP y el cliente apuntarian a localhost.');process.exit(1)}"
+RUN node -e "try{new URL(process.env.NEXT_PUBLIC_API_URL)}catch{console.error('ERROR: falta --build-arg NEXT_PUBLIC_API_URL=https://speak.tudominio.com (URL valida de la API). Sin ella la CSP y el cliente apuntarian a localhost.');process.exit(1)}"
 COPY --from=pruner /repo/out/json/ .
 RUN npm ci
 COPY --from=pruner /repo/out/full/ .

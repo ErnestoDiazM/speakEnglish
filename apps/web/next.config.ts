@@ -44,6 +44,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // Sin `X-Powered-By: Next.js`: no anuncia el framework.
+  poweredByHeader: false,
   outputFileTracingRoot: path.join(import.meta.dirname, '../../'),
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
