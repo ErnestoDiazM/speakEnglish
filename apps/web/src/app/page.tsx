@@ -1,8 +1,4 @@
-import {
-  ArchitectureCard,
-  ArchitectureHeaderButton,
-  ArchitectureProvider,
-} from '@/components/architecture-dialog';
+import { ArchitectureCard, ArchitectureProvider } from '@/components/architecture-dialog';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
 import { CodeIcon } from '@/components/icons';
@@ -25,9 +21,7 @@ export default async function HomePage({
   const initialLevel = parseLevel(params.nivel) ?? undefined;
   return (
     <ArchitectureProvider>
-      <Header>
-        <ArchitectureHeaderButton />
-      </Header>
+      <Header />
       <main className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-10 md:grid-cols-12 md:gap-12 md:px-8 md:py-16">
         <section className="flex flex-col gap-5 md:col-span-5">
           <h1 className="font-display text-display text-on-surface">Habla inglés en voz alta.</h1>
