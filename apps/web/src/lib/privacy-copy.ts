@@ -43,14 +43,15 @@ export const PRIVACY_DETAILS_SUMMARY = 'Qué implica';
 export const SAVE_HELP =
   'Guardar es opcional. Si lo dejas apagado, no se guarda nada en el servidor y el resumen final es uno básico, hecho en tu navegador. Si lo activas, podrás borrar tus frases desde el resumen.';
 
-export const PRIVACY_GROUP_LABEL = 'Privacidad';
+export const PRIVACY_GROUP_LABEL = 'Confirma privacidad';
 
 export const START_HINT_BLOCKED = 'Para practicar, marca la primera casilla de arriba.';
 export const START_HINT_BLOCKED_SHORT = 'Marca la primera casilla para empezar.';
 export const START_HINT_READY = 'Listo para empezar.';
 export const START_HINT_PRESSED = 'Falta tu permiso para practicar. Marca la primera casilla.';
 
-export const DEMO_LINK_LABEL = 'Ver una charla de ejemplo (no envía nada)';
+export const DEMO_LINK_LABEL = 'Ver charla de ejemplo';
+export const DEMO_LINK_NOTE = '(no envía nada)';
 
 export const FOOTER_PRIVACY_LABEL = 'Privacidad';
 

@@ -3,13 +3,14 @@
 import { LEVELS, SCENARIOS, type Level, type Scenario } from '@speak/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent, type Ref } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { useConsent, useSaveTextChoice } from '@/hooks/use-consent';
 import {
   CONSENT_ALREADY,
   CONSENT_HELP,
   CONSENT_TITLE,
   DEMO_LINK_LABEL,
+  DEMO_LINK_NOTE,
   OPTIONAL_TAG,
   PRIVACY_DETAILS_SUMMARY,
   PRIVACY_GROUP_LABEL,
@@ -25,13 +26,15 @@ import {
   DEFAULT_LEVEL,
   DEFAULT_SCENARIO,
   LEVEL_INFO,
+  LEVEL_STEP_LABEL,
+  SCENARIO_COUNT_LABEL,
   SCENARIO_INFO,
   practiceHref,
 } from '@/lib/scenarios';
-import { CheckIcon } from './icons';
+import { CheckCircleIcon, MicIcon, PlayIcon } from './icons';
 import { PrivacyLink } from './privacy-link';
 import { TutorAvatar } from './tutor-avatar';
-import { btnPrimary } from './ui';
+import { btnOutline, btnPrimary } from './ui';
 
 const rowFocus =
   'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-on-surface';
@@ -95,6 +98,21 @@ function PrivacyCheckbox({
   );
 }
 
+/** Titulo de paso numerado ("1 Elige tu nivel"). */
+function StepTitle({ id, step, children }: { id?: string; step: number; children: ReactNode }) {
+  return (
+    <h2 id={id} className="type-label flex items-center gap-2 text-on-surface-variant">
+      <span
+        aria-hidden="true"
+        className="numeric grid size-6 place-items-center rounded-full bg-primary-soft text-primary normal-case tracking-normal"
+      >
+        {step}
+      </span>
+      {children}
+    </h2>
+  );
+}
+
 interface SetupFormProps {
   /** Situacion y nivel ya elegidos (al volver desde /practica sin consentimiento). */
   initialScenario?: Scenario;
@@ -118,6 +136,7 @@ export function SetupForm({
   // sessionStorage seguiria diciendo "guardar" (p. ej. al entrar luego por la charla de ejemplo).
   useEffect(() => forgetSaveChoice(), [forgetSaveChoice]);
   const [pressedWithoutConsent, setPressedWithoutConsent] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   // "Ya la aceptaste antes" solo si el consentimiento venia guardado, no si lo acaba de marcar.
   const [grantedNow, setGrantedNow] = useState(false);
   const consentInput = useRef<HTMLInputElement>(null);
@@ -145,89 +164,132 @@ export function SetupForm({
   return (
     <form onSubmit={start} noValidate className="flex flex-col gap-8">
       <div role="radiogroup" aria-labelledby="scenario-title" className="flex flex-col gap-3">
-        <h2 id="scenario-title" className="type-label text-on-surface-variant">
-          Situación
-        </h2>
-        {SCENARIOS.map((id) => {
-          const info = SCENARIO_INFO[id];
-          return (
-            <label
-              key={id}
-              className={`group flex cursor-pointer items-center gap-4 rounded-row border border-outline bg-surface-container-low p-[17px] transition-state hover:bg-surface-container-lowest has-checked:border-2 has-checked:border-primary has-checked:bg-surface-container-lowest has-checked:p-4 ${rowFocus}`}
-            >
-              <input
-                type="radio"
-                name="escenario"
-                value={id}
-                checked={scenario === id}
-                onChange={() => setScenario(id)}
-                className="sr-only"
-              />
-              <TutorAvatar name={info.character} />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-title font-semibold">{info.label}</span>
-                <span className="text-[0.9375rem] text-on-surface-variant">{info.blurb}</span>
-                <span className="type-label mt-1 text-on-surface-variant normal-case tracking-normal">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="scenario-title" className="type-label text-on-surface-variant">
+            Situación
+          </h2>
+          <span className="text-[0.875rem] text-on-surface-variant">{SCENARIO_COUNT_LABEL}</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {SCENARIOS.map((id) => {
+            const info = SCENARIO_INFO[id];
+            return (
+              <label
+                key={id}
+                className={`group flex cursor-pointer flex-col gap-3 rounded-card border border-outline-variant bg-surface-container-lowest p-[17px] transition-state hover:bg-primary-soft has-checked:border-2 has-checked:border-primary has-checked:bg-primary-soft has-checked:p-4 ${rowFocus}`}
+              >
+                <input
+                  type="radio"
+                  name="escenario"
+                  value={id}
+                  checked={scenario === id}
+                  onChange={() => setScenario(id)}
+                  className="sr-only"
+                />
+                <span className="flex flex-1 items-start gap-3">
+                  <TutorAvatar name={info.character} className="group-has-checked:bg-primary" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="text-title font-semibold group-has-checked:text-primary">
+                        {info.label}
+                      </span>
+                      <CheckCircleIcon className="mt-0.5 hidden size-5 shrink-0 text-primary group-has-checked:block" />
+                    </span>
+                    <span className="text-[0.9375rem] text-on-surface-variant">{info.blurb}</span>
+                  </span>
+                </span>
+                <span className="type-label border-t border-outline-variant pt-3 text-on-surface-variant normal-case tracking-normal group-has-checked:text-primary">
                   {info.character} · {info.role}
                 </span>
-              </span>
-              <CheckIcon className="hidden size-6 shrink-0 text-primary group-has-checked:block" />
-            </label>
-          );
-        })}
-      </div>
-
-      <div role="radiogroup" aria-labelledby="level-title" className="flex flex-col gap-3">
-        <h2 id="level-title" className="type-label text-on-surface-variant">
-          Nivel
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          {LEVELS.map((id) => (
-            <label
-              key={id}
-              className={`inline-flex min-h-11 min-w-16 cursor-pointer items-center justify-center rounded-full border border-outline bg-surface-container px-5 text-base font-semibold transition-state hover:bg-surface-container-low has-checked:border-primary has-checked:bg-primary has-checked:text-on-primary ${rowFocus}`}
-            >
-              <input
-                type="radio"
-                name="nivel"
-                value={id}
-                checked={level === id}
-                onChange={() => setLevel(id)}
-                className="sr-only"
-              />
-              {id}
-            </label>
-          ))}
+              </label>
+            );
+          })}
         </div>
-        <p aria-live="polite" className="text-[0.9375rem] text-on-surface-variant">
-          {level} · {LEVEL_INFO[level].name}: {LEVEL_INFO[level].description}
-        </p>
       </div>
 
-      <fieldset className="flex min-w-0 flex-col gap-1">
-        <legend className="type-label mb-2 text-on-surface-variant">{PRIVACY_GROUP_LABEL}</legend>
-        <PrivacyCheckbox
-          title={CONSENT_TITLE}
-          tag={REQUIRED_TAG}
-          checked={consent.granted}
-          onChange={changeConsent}
-          describedBy="consent-help"
-          required
-          flagged={pressedWithoutConsent && blocked}
-          inputRef={consentInput}
-        />
-        <PrivacyCheckbox
-          title={SAVE_TITLE}
-          tag={OPTIONAL_TAG}
-          checked={saveText}
-          onChange={setSaveText}
-          describedBy="save-text-help"
-        />
-        <details className="px-2 text-[0.875rem] text-on-surface-variant">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 font-medium text-secondary underline underline-offset-4">
-            {PRIVACY_DETAILS_SUMMARY}
-          </summary>
-          <div className="flex flex-col gap-2 pb-2">
+      <div className="flex flex-col gap-6 rounded-card border border-outline-variant bg-surface-container-lowest p-4 md:p-6">
+        <div role="radiogroup" aria-labelledby="level-title" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <StepTitle id="level-title" step={1}>
+              {LEVEL_STEP_LABEL}
+            </StepTitle>
+            <p
+              aria-live="polite"
+              className="text-[0.875rem] text-on-surface-variant first-letter:uppercase"
+            >
+              {LEVEL_INFO[level].description}
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {LEVELS.map((id) => (
+              <label
+                key={id}
+                className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-x-1 rounded-banner border border-outline-variant bg-surface-container-lowest px-2 py-1.5 text-center text-[0.875rem] leading-tight font-semibold sm:flex-row sm:text-[0.9375rem] transition-state hover:bg-primary-soft has-checked:border-2 has-checked:border-primary has-checked:bg-primary-soft has-checked:text-primary ${rowFocus}`}
+              >
+                <input
+                  type="radio"
+                  name="nivel"
+                  value={id}
+                  checked={level === id}
+                  onChange={() => setLevel(id)}
+                  className="sr-only"
+                />
+                <span className="numeric">{id}</span>
+                <span aria-hidden="true" className="hidden sm:inline">
+                  ·
+                </span>
+                <span>{LEVEL_INFO[id].name}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <fieldset aria-labelledby="privacy-title" className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <StepTitle id="privacy-title" step={2}>
+              {PRIVACY_GROUP_LABEL}
+            </StepTitle>
+            <button
+              type="button"
+              aria-expanded={detailsOpen}
+              aria-controls="privacy-details"
+              onClick={() => setDetailsOpen((open) => !open)}
+              className="inline-flex min-h-11 items-center text-[0.875rem] font-medium text-secondary underline underline-offset-4"
+            >
+              {PRIVACY_DETAILS_SUMMARY}
+            </button>
+          </div>
+          <div
+            className={`flex flex-col rounded-banner border bg-primary-soft p-1 ${
+              pressedWithoutConsent && blocked
+                ? 'border-2 border-primary'
+                : 'border-outline-variant'
+            }`}
+          >
+            <PrivacyCheckbox
+              title={CONSENT_TITLE}
+              tag={REQUIRED_TAG}
+              checked={consent.granted}
+              onChange={changeConsent}
+              describedBy="consent-help"
+              required
+              flagged={pressedWithoutConsent && blocked}
+              inputRef={consentInput}
+            />
+            <PrivacyCheckbox
+              title={SAVE_TITLE}
+              tag={OPTIONAL_TAG}
+              checked={saveText}
+              onChange={setSaveText}
+              describedBy="save-text-help"
+            />
+          </div>
+          {/* Siempre en el DOM: describen las casillas aunque el bloque este plegado. */}
+          <div
+            id="privacy-details"
+            hidden={!detailsOpen}
+            className="flex flex-col gap-2 text-[0.875rem] text-on-surface-variant"
+          >
             <p id="consent-help">
               {CONSENT_HELP}
               {consent.granted && !grantedNow ? ` ${CONSENT_ALREADY}` : null}
@@ -237,15 +299,13 @@ export function SetupForm({
               <PrivacyLink />
             </p>
           </div>
-        </details>
-      </fieldset>
+        </fieldset>
 
-      <div className="flex flex-col gap-3">
-        <div className="sticky bottom-0 -mx-4 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:m-0 md:p-0">
+        <div className="sticky bottom-0 -mx-4 flex flex-col gap-2 bg-surface-container-lowest px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:m-0 md:p-0">
           <p
             id="start-hint"
             role="status"
-            className={`mb-2 text-[0.875rem] md:text-[0.9375rem] ${
+            className={`text-[0.875rem] ${
               pressedWithoutConsent && blocked
                 ? 'font-medium text-on-surface'
                 : 'text-on-surface-variant'
@@ -262,21 +322,23 @@ export function SetupForm({
               </>
             )}
           </p>
-          <button
-            type="submit"
-            aria-disabled={blocked}
-            aria-describedby="start-hint"
-            className={`${btnPrimary} w-full md:w-auto`}
-          >
-            Empezar a practicar
-          </button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button
+              type="submit"
+              aria-disabled={blocked}
+              aria-describedby="start-hint"
+              className={btnPrimary}
+            >
+              <MicIcon className="size-5" />
+              Empezar a practicar
+            </button>
+            <Link href={practiceHref(scenario, level, { demo: true })} className={btnOutline}>
+              <PlayIcon className="size-5" />
+              {DEMO_LINK_LABEL}
+              <span className="sr-only"> {DEMO_LINK_NOTE}</span>
+            </Link>
+          </div>
         </div>
-        <Link
-          href={practiceHref(scenario, level, { demo: true })}
-          className="inline-flex min-h-11 items-center justify-center self-center text-[0.9375rem] font-medium text-secondary underline underline-offset-4 md:justify-start md:self-start"
-        >
-          {DEMO_LINK_LABEL}
-        </Link>
       </div>
     </form>
   );

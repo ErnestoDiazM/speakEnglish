@@ -69,6 +69,9 @@ export const LEVEL_INFO: Record<Level, LevelInfo> = {
   C1: { name: 'Avanzado', description: 'matices y expresiones naturales', speechRate: 1.05 },
 };
 
+export const SCENARIO_COUNT_LABEL = `${SCENARIOS.length} escenarios disponibles`;
+export const LEVEL_STEP_LABEL = 'Elige tu nivel';
+
 export const DEFAULT_SCENARIO: Scenario = 'small-talk';
 export const DEFAULT_LEVEL: Level = 'B1';
 
