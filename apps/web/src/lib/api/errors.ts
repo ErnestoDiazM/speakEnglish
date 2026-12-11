@@ -66,6 +66,7 @@ type ErrorKind =
   | 'session-empty'
   | 'mic-denied'
   | 'mic-unavailable'
+  | 'mic-silent'
   | 'network'
   | 'unknown';
 
@@ -234,6 +235,7 @@ export function describeError(
       };
     case 'mic-denied':
     case 'mic-unavailable':
+    case 'mic-silent':
       return micError(kind);
     case 'network':
       return { ...base, action: 'retry', message: 'No pudimos conectar con la IA.' };
@@ -243,7 +245,17 @@ export function describeError(
 }
 
 /** Avisos de micrófono: no vienen de la API, los genera el navegador. */
-export function micError(kind: 'mic-denied' | 'mic-unavailable'): UiError {
+export function micError(kind: 'mic-denied' | 'mic-unavailable' | 'mic-silent'): UiError {
+  if (kind === 'mic-silent') {
+    return {
+      kind,
+      retryAfterSeconds: null,
+      tone: 'status',
+      action: 'record',
+      message:
+        'No te escuchamos: la grabación quedó en silencio. Revisa que el micrófono no esté silenciado e inténtalo de nuevo.',
+    };
+  }
   return {
     kind,
     retryAfterSeconds: null,
