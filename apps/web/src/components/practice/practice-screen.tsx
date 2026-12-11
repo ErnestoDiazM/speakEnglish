@@ -9,12 +9,12 @@ import { useSpeech } from '@/hooks/use-speech';
 import { useTutorChat } from '@/hooks/use-tutor-chat';
 import { useVoiceInput, type VoiceResult } from '@/hooks/use-voice-input';
 import { streamChat, type SessionCredentials, type TutorStreamer } from '@/lib/api/chat';
-import type { ErrorAction, UiError } from '@/lib/api/errors';
+import { rateLimitMessage, type ErrorAction, type UiError } from '@/lib/api/errors';
 import { createSession, deleteSession } from '@/lib/api/sessions';
 import { AudioStore } from '@/lib/audio-store';
 import { createDemoStreamer, DEMO_LABEL, DEMO_STEPS } from '@/lib/demo-script';
 import { isPending, type InputSource } from '@/lib/exchange';
-import { afterSeconds } from '@/lib/format';
+import { afterSeconds, formatWait } from '@/lib/format';
 import { SUGGESTED_TURNS } from '@/lib/limits';
 import { SCENARIO_INFO, homeHref } from '@/lib/scenarios';
 import { createSessionStreamer } from '@/lib/session-streamer';
@@ -187,7 +187,7 @@ export function PracticeScreen({
     : quotaBlocked
       ? 'Cuota agotada'
       : rateRemaining > 0
-        ? `Espera ${rateRemaining} s`
+        ? `Espera ${formatWait(rateRemaining)}`
         : demoFinished
           ? 'Fin de la charla de ejemplo'
           : voiceBusy
@@ -328,9 +328,7 @@ export function PracticeScreen({
   const rateNoticeDone = notice?.kind === 'rate-limit' && rateRemaining === 0;
   const visibleNotice = notice && !rateNoticeDone ? notice : null;
   const noticeMessage =
-    visibleNotice?.kind === 'rate-limit'
-      ? `Vas muy rápido. Espera ${rateRemaining} s`
-      : visibleNotice?.message;
+    visibleNotice?.kind === 'rate-limit' ? rateLimitMessage(rateRemaining) : visibleNotice?.message;
 
   const recordingHint =
     voice.status === 'recording' && voice.elapsed === 20
@@ -360,7 +358,7 @@ export function PracticeScreen({
     : quotaBlocked
       ? 'Cuota agotada'
       : rateRemaining > 0
-        ? `Espera ${rateRemaining} s`
+        ? `Espera ${formatWait(rateRemaining)}`
         : lastFailed
           ? 'Reintenta el mensaje que no se envió'
           : null;

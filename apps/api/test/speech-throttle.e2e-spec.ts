@@ -29,5 +29,9 @@ describe('POST /api/transcribe route throttling (e2e)', () => {
     const res = await post().expect(429);
 
     expect(res.body).toMatchObject({ statusCode: 429, code: 'TOO_MANY_REQUESTS' });
+    // Standard header the web app reads (CORS exposes only Retry-After): about an hour left.
+    const retryAfter = Number(res.headers['retry-after']);
+    expect(retryAfter).toBeGreaterThan(3500);
+    expect(retryAfter).toBeLessThanOrEqual(3600);
   });
 });

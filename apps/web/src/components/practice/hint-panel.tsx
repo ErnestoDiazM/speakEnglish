@@ -3,6 +3,7 @@
 import { MAX_HINT_QUERY_CHARS } from '@speak/shared';
 import { useId, useState, type FormEvent } from 'react';
 import type { HintState } from '@/hooks/use-hints';
+import { formatWait } from '@/lib/format';
 import { Banner } from '../banner';
 import { LightbulbIcon } from '../icons';
 import { btnOutline, chip } from '../ui';
@@ -35,7 +36,8 @@ export function HintPanel({
   const loading = state.status === 'loading';
   const blocked = Boolean(disabledReason) || cooldown > 0 || loading;
   const reason =
-    disabledReason ?? (cooldown > 0 ? `Espera ${cooldown} s para pedir otra pista` : null);
+    disabledReason ??
+    (cooldown > 0 ? `Espera ${formatWait(cooldown)} para pedir otra pista` : null);
 
   function ask(kind: 'next-idea' | 'how-to-say', text?: string) {
     if (blocked) return;

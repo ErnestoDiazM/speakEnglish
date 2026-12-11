@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { normalizeClientIp } from './common/client-tracker';
 import { DrainModule } from './common/drain.module';
+import { RetryAfterThrottlerGuard } from './common/retry-after-throttler.guard';
 import { type EnvironmentVariables, validateEnv } from './config/env.validation';
 import { ConversationController } from './conversation/conversation.controller';
 import { ConversationModule } from './conversation/conversation.module';
@@ -74,6 +75,6 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
     SpeechModule,
     HealthModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [{ provide: APP_GUARD, useClass: RetryAfterThrottlerGuard }],
 })
 export class AppModule {}
