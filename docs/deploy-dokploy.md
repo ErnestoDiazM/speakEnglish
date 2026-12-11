@@ -65,7 +65,8 @@ Si algún día activas el proxy de Cloudflare: `TRUST_PROXY_HOPS=2` y la API nec
    `LLM_TIMEOUT_MS`, `LLM_MAX_TOKENS`. En producción `LLM_VERIFY_FREE_MODELS=false` se ignora: si
    OpenRouter está en la cadena, su precio 0/0 se verifica por red en cada arranque.
    Dokploy cifra las variables en su base, pero ninguna secreta debe ir en el repo, en build args ni en capas
-   de la imagen.
+   de la imagen. Deja **desactivado** _Create Environment File_: escribe un `.env` con las
+   variables **(verificar)**, y no hace falta: ya llegan al contenedor en runtime.
 
 4. **Domains -> Add Domain**:
    - `Host`: `speak.easysolutions.cl`
@@ -111,6 +112,8 @@ Si algún día activas el proxy de Cloudflare: `TRUST_PROXY_HOPS=2` y la API nec
    - `NEXT_PUBLIC_API_URL=https://speak.easysolutions.cl` (obligatorio; sin él el build falla)
    - `NEXT_PUBLIC_REPO_URL=https://github.com/<usuario>/<repo>` (opcional)
      Cambiarlos exige **reconstruir** la imagen. No hay variables de runtime ni secretos en la web.
+     **No los pongas en Environment**: ahí solo existen en runtime, el build no los ve y falla con
+     `ERROR: falta --build-arg NEXT_PUBLIC_API_URL`. _Create Environment File_ también desactivado.
 4. **Domains -> Add Domain**: `Host` `speak.easysolutions.cl`, `Path` `/`, `Strip Path` desactivado,
    `Container Port` `3000`, HTTPS con Let's Encrypt.
 5. Sin puertos publicados. 1 réplica. El `HEALTHCHECK` de la imagen (`/`) basta.
@@ -148,11 +151,14 @@ primera petición, o ninguno aunque cambies el XFF, revisa `TRUST_PROXY_HOPS`.
 ## 7. Rollback
 
 - **Automático**: con `FailureAction=rollback` y el health check, Swarm vuelve a la versión anterior si
-  la nueva no pasa a _healthy_.
-- **Manual por imagen**: en la app, **Deployments -> Rollback Settings**, activa _Rollback_ y elige un
-  registry (GHCR, Docker Hub...). Cada despliegue sube su imagen y aparece un botón **Rollback** por
-  despliegue. Actívalo **antes** de necesitarlo.
-- **Manual por código**: haz `git revert` del commit en `main` y redespliega.
+  la nueva no pasa a _healthy_. **Sin registry probablemente no sirve**: Dokploy construye la imagen en
+  el servidor con el mismo tag en cada despliegue, así que la imagen anterior queda reemplazada
+  **(verificar)**.
+- **Manual por código (el camino sin registry)**: haz `git revert` del commit en `main` y redespliega,
+  o redespliega el commit anterior desde **Deployments** **(verificar)**. Tarda lo que un build.
+- **Manual por imagen (opcional)**: en la app, **Deployments -> Rollback Settings**, activa _Rollback_ y
+  elige un registry (GHCR, Docker Hub...). Cada despliegue sube su imagen y aparece un botón
+  **Rollback** por despliegue. Actívalo **antes** de necesitarlo.
 - **Migraciones**: Prisma no revierte. Las migraciones deben ser compatibles hacia atrás (añadir antes
   de borrar). Si una migración rompió datos, restaura el backup de Postgres (paso 2) y redespliega la versión anterior.
 - Cambiar `NEXT_PUBLIC_API_URL` también requiere reconstruir la web, no solo reiniciar.

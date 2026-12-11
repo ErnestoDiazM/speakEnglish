@@ -8,8 +8,8 @@ dist
 **/.turbo
 coverage
 .git
-.env*
-!.env.example
+**/.env*
+!**/.env.example
 *.tsbuildinfo
 Dockerfile*
 **/Dockerfile
