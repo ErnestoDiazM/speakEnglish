@@ -82,7 +82,10 @@ export function HintPanel({
           {chipLabel('how-to-say', '¿Cómo digo …?')}
         </button>
         {reason ? (
-          <span id={reasonId} className="text-[0.8125rem] text-on-surface-variant">
+          <span
+            id={reasonId}
+            className="shrink-0 rounded-full bg-surface-container px-3 py-1 text-[0.8125rem] text-on-surface-variant"
+          >
             {reason}
           </span>
         ) : null}

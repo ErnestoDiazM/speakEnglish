@@ -128,10 +128,11 @@ export function Transcript({ children, label, anchorId }: TranscriptProps) {
         <button
           type="button"
           onClick={jumpToEnd}
-          className={`${btnOutline} absolute bottom-3 left-1/2 -translate-x-1/2`}
+          aria-label="Ir al último mensaje"
+          className={`${btnOutline} absolute right-4 bottom-3 shadow-sm max-sm:size-11 max-sm:p-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2`}
         >
           <ArrowDownIcon className="size-5" />
-          Ir al último mensaje
+          <span className="max-sm:hidden">Ir al último mensaje</span>
         </button>
       )}
     </div>

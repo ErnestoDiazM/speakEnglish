@@ -12,7 +12,7 @@ import { streamChat, type SessionCredentials, type TutorStreamer } from '@/lib/a
 import { rateLimitMessage, type ErrorAction, type UiError } from '@/lib/api/errors';
 import { createSession, deleteSession } from '@/lib/api/sessions';
 import { AudioStore } from '@/lib/audio-store';
-import { createDemoStreamer, DEMO_LABEL, demoSteps } from '@/lib/demo-script';
+import { createDemoStreamer, DEMO_LABEL, DEMO_LABEL_SHORT, demoSteps } from '@/lib/demo-script';
 import { isPending, type InputSource } from '@/lib/exchange';
 import { afterSeconds, formatWait } from '@/lib/format';
 import { SUGGESTED_TURNS } from '@/lib/limits';
@@ -373,134 +373,151 @@ export function PracticeScreen({
         onFinish={finish}
       />
 
-      {demo ? (
-        <div className="border-b border-outline-variant bg-surface-container">
-          <div className={`${shell} flex flex-wrap items-center gap-x-4 gap-y-1 py-2`}>
-            <p className="type-label min-w-0 flex-1 basis-60 text-on-surface">{DEMO_LABEL}</p>
-            {quota === null || quotaBack ? (
-              <button
-                type="button"
-                onClick={exitDemo}
-                className={`${btnOutline} min-h-9 px-4 text-[0.875rem]`}
-              >
-                {quotaBack ? 'Pasar a conversación real' : 'Probar conversación real'}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      <ContextRow info={info} completedTurns={completedTurns} />
-
-      {view === 'summary' ? (
-        <SessionSummary
-          local={localSummary(exchanges)}
-          session={summarySession}
-          demo={demo}
-          canListen={speech.supported}
-          onListen={listen}
-          onSessionDeleted={() => live.discard()}
-          onRestart={restart}
-          onChangeScenario={() => router.push('/')}
-        />
-      ) : (
-        <>
-          <Transcript label="Conversación" anchorId={exchanges.at(-1)?.id}>
-            <Conversation
-              exchanges={exchanges}
-              info={info}
-              demo={demo}
-              canRetry={canRetry}
-              onRetry={retry}
-              onListen={listen}
-              onBeforePlayOwnVoice={speech.cancel}
-              onUseStarter={(text) => {
-                setDraft(text);
-                setDraftSource('typed');
-                setMode('text');
-                requestFocus();
-              }}
-              speech={{
-                supported: speech.supported,
-                muted: speech.muted,
-                speaking: speech.speaking,
-                speedLabel: speech.speedLabel,
-                onRepeat: listen,
-                onToggleMuted: speech.toggleMuted,
-                onCycleSpeed: speech.cycleSpeed,
-              }}
-            />
-          </Transcript>
-
-          <div className={`${shell} flex flex-col gap-3 pb-2`}>
-            <div
-              className={`${column} flex -m-1 flex max-h-[38dvh] flex-col gap-3 overflow-y-auto p-1`}
-            >
-              {visibleNotice && noticeMessage ? (
-                <Banner
-                  tone={visibleNotice.tone}
-                  action={{
-                    label: ACTION_LABEL[visibleNotice.action],
-                    onClick: () => runNoticeAction(visibleNotice.action),
-                  }}
+      <main className="flex min-h-0 flex-1 flex-col">
+        {view === 'chat' ? (
+          <h1 className="sr-only">
+            {demo ? 'Charla de ejemplo' : 'Charla en vivo'}: {info.label}, con {info.character}
+          </h1>
+        ) : null}
+        {demo ? (
+          <div className="border-b border-outline-variant bg-surface-container">
+            <div className={`${shell} flex items-center gap-x-4 py-2`}>
+              <p className="type-label min-w-0 flex-1 text-on-surface">
+                <span className="sm:hidden">{DEMO_LABEL_SHORT}</span>
+                <span className="hidden sm:inline">{DEMO_LABEL}</span>
+              </p>
+              {quota === null || quotaBack ? (
+                <button
+                  type="button"
+                  onClick={exitDemo}
+                  className={`${btnOutline} min-h-9 shrink-0 px-4 text-[0.875rem]`}
                 >
-                  {noticeMessage}
-                </Banner>
+                  {quotaBack ? (
+                    'Pasar a conversación real'
+                  ) : (
+                    <>
+                      <span className="sm:hidden">Probar en vivo</span>
+                      <span className="hidden sm:inline">Probar conversación real</span>
+                    </>
+                  )}
+                </button>
               ) : null}
-              {demo && quotaBack ? (
-                <Banner
-                  tone="status"
-                  action={{ label: 'Pasar a conversación real', onClick: exitDemo }}
-                >
-                  La cuota ya volvió.
-                </Banner>
-              ) : null}
-              {demoFinished ? (
-                <Banner tone="status" action={{ label: 'Terminar charla', onClick: finish }}>
-                  Terminó la charla de ejemplo. Mira tu resumen.
-                </Banner>
-              ) : null}
-              <HintPanel
-                state={hints.state}
-                cooldown={hintCooldown}
-                disabledReason={hintReason}
-                onAsk={(kind, query) => void hints.ask(kind, query)}
-                onUse={useSuggestion}
-                onDismiss={hints.dismiss}
-              />
             </div>
           </div>
+        ) : null}
 
-          <Dock
-            mode={demo ? 'text' : mode}
-            onModeChange={(next) => {
-              setMode(next);
-              if (next === 'text') requestFocus();
-            }}
-            voice={{
-              backend: demo ? 'none' : voice.backend,
-              status: voice.status,
-              elapsed: voice.elapsed,
-              interim: voice.interim,
-              onToggle: () => {
-                if (voice.status === 'recording') setLiveStatus('Grabación detenida');
-                voice.toggle();
-              },
-            }}
-            voiceDisabledReason={voiceReason}
-            text={draft}
-            onTextChange={setDraft}
-            onSend={send}
-            sendDisabledReason={sendBlockedReason}
-            transcriptionPending={draftSource !== 'typed' && draft.length > 0}
-            helper={
-              helper ?? (demo && !demoFinished ? 'Envía la frase de ejemplo o edítala.' : null)
-            }
-            focusToken={focusToken}
-            usingBrowserDictation={voice.backend === 'dictation'}
+        <ContextRow info={info} completedTurns={completedTurns} />
+
+        {view === 'summary' ? (
+          <SessionSummary
+            local={localSummary(exchanges)}
+            session={summarySession}
+            demo={demo}
+            canListen={speech.supported}
+            onListen={listen}
+            onSessionDeleted={() => live.discard()}
+            onRestart={restart}
+            onChangeScenario={() => router.push('/')}
           />
-        </>
-      )}
+        ) : (
+          <>
+            <Transcript label="Conversación" anchorId={exchanges.at(-1)?.id}>
+              <Conversation
+                exchanges={exchanges}
+                info={info}
+                demo={demo}
+                canRetry={canRetry}
+                onRetry={retry}
+                onListen={listen}
+                onBeforePlayOwnVoice={speech.cancel}
+                onUseStarter={(text) => {
+                  setDraft(text);
+                  setDraftSource('typed');
+                  setMode('text');
+                  requestFocus();
+                }}
+                speech={{
+                  supported: speech.supported,
+                  muted: speech.muted,
+                  speaking: speech.speaking,
+                  speedLabel: speech.speedLabel,
+                  onRepeat: listen,
+                  onToggleMuted: speech.toggleMuted,
+                  onCycleSpeed: speech.cycleSpeed,
+                }}
+              />
+            </Transcript>
+
+            <div className={`${shell} flex flex-col gap-3 pb-2`}>
+              <div
+                className={`${column} -m-1 flex max-h-[38dvh] flex-col gap-3 overflow-y-auto p-1`}
+              >
+                {visibleNotice && noticeMessage ? (
+                  <Banner
+                    tone={visibleNotice.tone}
+                    action={{
+                      label: ACTION_LABEL[visibleNotice.action],
+                      onClick: () => runNoticeAction(visibleNotice.action),
+                    }}
+                  >
+                    {noticeMessage}
+                  </Banner>
+                ) : null}
+                {demo && quotaBack ? (
+                  <Banner
+                    tone="status"
+                    action={{ label: 'Pasar a conversación real', onClick: exitDemo }}
+                  >
+                    La cuota ya volvió.
+                  </Banner>
+                ) : null}
+                {demoFinished ? (
+                  <Banner tone="status" action={{ label: 'Terminar charla', onClick: finish }}>
+                    Terminó la charla de ejemplo. Mira tu resumen.
+                  </Banner>
+                ) : null}
+                <HintPanel
+                  state={hints.state}
+                  cooldown={hintCooldown}
+                  disabledReason={hintReason}
+                  onAsk={(kind, query) => void hints.ask(kind, query)}
+                  onUse={useSuggestion}
+                  onDismiss={hints.dismiss}
+                />
+              </div>
+            </div>
+
+            <Dock
+              mode={demo ? 'text' : mode}
+              onModeChange={(next) => {
+                setMode(next);
+                if (next === 'text') requestFocus();
+              }}
+              voice={{
+                backend: demo ? 'none' : voice.backend,
+                status: voice.status,
+                elapsed: voice.elapsed,
+                interim: voice.interim,
+                onToggle: () => {
+                  if (voice.status === 'recording') setLiveStatus('Grabación detenida');
+                  voice.toggle();
+                },
+              }}
+              voiceDisabledReason={voiceReason}
+              text={draft}
+              onTextChange={setDraft}
+              onSend={send}
+              sendDisabledReason={sendBlockedReason}
+              transcriptionPending={draftSource !== 'typed' && draft.length > 0}
+              helper={
+                helper ?? (demo && !demoFinished ? 'Envía la frase de ejemplo o edítala.' : null)
+              }
+              focusToken={focusToken}
+              usingBrowserDictation={voice.backend === 'dictation'}
+            />
+          </>
+        )}
+      </main>
 
       <p role="status" className="sr-only">
         {status}
