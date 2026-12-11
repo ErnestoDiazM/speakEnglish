@@ -108,7 +108,9 @@ export function Dock(props: DockProps) {
                 ) : null}
                 <p
                   id={helperId}
-                  className="min-w-0 flex-1 basis-40 text-[0.8125rem] text-on-surface-variant"
+                  className={`min-w-0 flex-1 basis-40 text-[0.8125rem] text-on-surface-variant ${
+                    helper === null && text.length < TEXT_COUNTER_FROM ? 'max-sm:sr-only' : ''
+                  }`}
                 >
                   {helper ?? 'Ctrl o Cmd + Enter para enviar.'}
                   {text.length >= TEXT_COUNTER_FROM ? (

@@ -9,11 +9,11 @@ export const btnOutline = `${pill} border border-outline bg-surface-container-lo
 /** Pill pequena (Repetir, OIR, velocidad...). Mantiene 44 px de alto tactil. */
 export const btnPill = `${pill} border border-outline bg-surface-container-lowest px-4 text-[0.9375rem] font-medium text-on-surface hover:bg-surface-container-low aria-pressed:bg-surface-container aria-disabled:text-on-surface-variant`;
 
-export const chip = `${pill} shrink-0 whitespace-nowrap border border-outline bg-surface-container px-4 text-[0.9375rem] font-medium text-on-surface hover:bg-surface-container-low aria-disabled:text-on-surface-variant`;
+export const chip = `${pill} shrink-0 whitespace-nowrap border border-outline bg-surface-container px-4 text-[0.9375rem] font-medium text-on-surface hover:bg-surface-container-low aria-disabled:cursor-not-allowed aria-disabled:border-outline-variant aria-disabled:bg-transparent aria-disabled:text-on-surface-variant aria-disabled:hover:bg-transparent`;
 
 /** Contenedor de pagina y columna de lectura (max. 720 px, alineada a la izquierda en desktop). */
 export const shell = 'mx-auto w-full max-w-6xl px-4 md:px-8';
-export const column = 'w-full max-w-[720px]';
+export const column = 'mx-auto w-full max-w-[720px]';
 
 /** Enlace secundario con icono (p. ej. "Ver código en GitHub"): borde suave y texto verde. */
 export const btnLink = `${pill} border border-outline-variant bg-surface-container-lowest text-[0.9375rem] text-secondary hover:bg-surface-container-low`;

@@ -1,8 +1,10 @@
 import type { Corrections, Scenario } from '@speak/shared';
 import type { ChatRequest, TutorStreamer, WebTutorEvent } from './api/chat';
 
-/** Etiqueta exacta del modo demo (cabecera y turnos). */
+/** Etiqueta del modo demo (cabecera y turnos); en movil la barra usa DEMO_LABEL_SHORT. */
 export const DEMO_LABEL = 'Modo demo: respuestas de ejemplo, no es IA en vivo';
+/** Version corta para movil, donde la larga ocupa dos lineas. */
+export const DEMO_LABEL_SHORT = 'Ejemplo · no es IA en vivo';
 
 interface DemoStep {
   /** Frase del alumno con un error tipico; es la que el dock trae precargada. */
