@@ -23,7 +23,7 @@ _The scripted example chat (no live AI): the learner's sentence, the reply and a
 ## What it does
 
 - **Speak or type.** The browser records up to 30 s per turn and the API transcribes it with Whisper.
-  If transcription is unavailable, the app falls back to the browser's own dictation.
+  If the server transcription hits its limit or quota, the app falls back to the browser's own dictation.
 - **The character answers in English**, streamed word by word and read aloud with the browser's
   `speechSynthesis`.
 - **Corrections show what to change**: the original fragment struck through, the fix and a short
@@ -124,7 +124,7 @@ Deploying to Dokploy is covered step by step in [`docs/deploy-dokploy.md`](docs/
 - **Free tiers may train on what you send.** Groq, Google and OpenRouter can use the text on their
   free plans. Do not share personal data; the app says so before you start.
 - **Transcription is Groq only.** Gemini does not accept the browser's webm/mp4 audio, so when Groq
-  is unavailable the app uses the browser's dictation, whose quality varies by browser.
+  hits its limit the app uses the browser's dictation (quality varies by browser); other errors only show a notice.
 - **Not tested yet** on Safari/iOS or with screen readers (NVDA, VoiceOver).
 - **The UI is in Spanish**, for Spanish speakers learning English.
 - **One API replica**, because migrations run at start-up. Enough for a demo, not for real traffic.
