@@ -74,6 +74,10 @@ export function useVoiceInput({ onResult, onNotice, onBeforeStart }: Options) {
   const recorder = useRecorder({
     onComplete: (recording) => void handleRecorded(recording),
     onFailure: (failure) => {
+      if (failure === 'silent') {
+        onNotice(micError('mic-silent'));
+        return;
+      }
       if (dictation.supported && failure === 'unavailable') {
         setPreferDictation(true);
         return;

@@ -55,6 +55,33 @@ describe('GroqWhisperProvider', () => {
     expect(body).toContain('Content-Type: audio/webm');
   });
 
+  it('drops segments Whisper flags as no speech (hallucinations on silence)', async () => {
+    nock('http://stt.test')
+      .post('/openai/v1/audio/transcriptions')
+      .reply(200, {
+        text: ' Thank you.',
+        duration: 3,
+        segments: [{ text: ' Thank you.', no_speech_prob: 0.92 }],
+      });
+
+    expect(await provider.transcribe(REQUEST)).toEqual({ text: '', durationSeconds: 3 });
+  });
+
+  it('keeps the segments with speech', async () => {
+    nock('http://stt.test')
+      .post('/openai/v1/audio/transcriptions')
+      .reply(200, {
+        text: ' I like football. Thank you.',
+        duration: 4,
+        segments: [
+          { text: ' I like football.', no_speech_prob: 0.02 },
+          { text: ' Thank you.', no_speech_prob: 0.85 },
+        ],
+      });
+
+    expect((await provider.transcribe(REQUEST)).text).toBe(' I like football.');
+  });
+
   it('omits the duration when the provider does not report it', async () => {
     nock('http://stt.test').post('/openai/v1/audio/transcriptions').reply(200, { text: 'Hi' });
 

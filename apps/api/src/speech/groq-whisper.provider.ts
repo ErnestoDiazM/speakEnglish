@@ -13,6 +13,27 @@ import type {
   SpeechToTextProvider,
 } from './speech.types';
 
+/**
+ * Whisper invents short phrases ("Thank you.") on silent audio but flags those segments with a
+ * high no_speech_prob. Segments above this are dropped; if none remain the text is empty and the
+ * service answers NO_SPEECH_DETECTED.
+ */
+export const NO_SPEECH_PROB_THRESHOLD = 0.6;
+
+interface WhisperSegment {
+  text: string;
+  no_speech_prob?: number;
+}
+
+/** Text of the segments that contain speech, or the plain text when segments are missing. */
+export function spokenText(text: string, segments: readonly WhisperSegment[] | undefined): string {
+  if (!segments || segments.length === 0) return text;
+  return segments
+    .filter((segment) => (segment.no_speech_prob ?? 0) <= NO_SPEECH_PROB_THRESHOLD)
+    .map((segment) => segment.text)
+    .join('');
+}
+
 /** The file itself was refused. Other 4xx (401, 403, 404...) say nothing about the audio. */
 const REJECTED_INPUT_STATUSES: ReadonlySet<number> = new Set([400, 413, 415, 422]);
 
@@ -43,7 +64,7 @@ export class GroqWhisperProvider implements SpeechToTextProvider {
         temperature: 0,
       });
       return {
-        text: result.text,
+        text: spokenText(result.text, result.segments),
         ...(typeof result.duration === 'number' ? { durationSeconds: result.duration } : {}),
       };
     } catch (error) {
