@@ -4,8 +4,6 @@
  * `apps/api/src/quota/quota-limits.ts`, despliegue y decisiones en `docs/adr/`.
  */
 
-export const RECRUITER_TRIGGER_LABEL = '¿Eres reclutador? Ver arquitectura';
-export const RECRUITER_TRIGGER_SHORT = 'Ver arquitectura';
 export const RECRUITER_CARD_TITLE = '¿Eres reclutador?';
 export const RECRUITER_CARD_TEXT =
   'Mira cómo está construido, qué modelos usa y el diagrama de arquitectura.';

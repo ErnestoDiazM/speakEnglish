@@ -28,8 +28,6 @@ import {
   ARCH_TITLE,
   RECRUITER_CARD_TEXT,
   RECRUITER_CARD_TITLE,
-  RECRUITER_TRIGGER_LABEL,
-  RECRUITER_TRIGGER_SHORT,
 } from '@/lib/architecture-copy';
 import { REPO_URL } from '@/lib/config';
 import {
@@ -84,24 +82,7 @@ export function ArchitectureProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Boton de la cabecera: texto completo en desktop, corto en movil. */
-export function ArchitectureHeaderButton() {
-  const open = useOpenArchitecture();
-  return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      onClick={(event) => open(event.currentTarget)}
-      className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-primary px-4 text-[0.9375rem] font-semibold text-primary transition-state hover:bg-surface-container-low"
-    >
-      <LayersIcon className="size-5 shrink-0" />
-      <span className="md:hidden">{RECRUITER_TRIGGER_SHORT}</span>
-      <span className="hidden md:inline">{RECRUITER_TRIGGER_LABEL}</span>
-    </button>
-  );
-}
-
-/** Tarjeta del inicio que tambien abre la vista tecnica. */
+/** Tarjeta del inicio que abre la vista tecnica. */
 export function ArchitectureCard() {
   const open = useOpenArchitecture();
   return (
