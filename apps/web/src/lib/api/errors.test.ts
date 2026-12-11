@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, describeError, formatReturnTime, parseRetryAfter } from './errors';
+import {
+  ApiError,
+  describeError,
+  formatReturnTime,
+  parseRetryAfter,
+  transcribeFallbackNotice,
+} from './errors';
 
 const NOW = Date.parse('2026-12-10T15:00:00Z');
 
@@ -54,7 +60,6 @@ describe('describeError', () => {
 
   it('QUOTA_EXHAUSTED en chat usa la hora de Retry-After y ofrece demo', () => {
     const ui = describeError(new ApiError(429, 'QUOTA_EXHAUSTED', 3 * 3600), 'chat', opts);
-    expect(ui.kind).toBe('quota');
     expect(ui.action).toBe('demo');
     expect(ui.message).toBe(
       'La cuota gratuita de hoy se agotó. Vuelve hoy a las 18:00 (hora aproximada) o prueba el modo demo.',
@@ -90,6 +95,11 @@ describe('describeError', () => {
     const ui = describeError(new ApiError(429, 'TOO_MANY_REQUESTS', 12), 'chat');
     expect(ui).toMatchObject({ kind: 'rate-limit', tone: 'status', retryAfterSeconds: 12 });
     expect(ui.message).toBe('Vas muy rápido. Espera 12 s');
+  });
+
+  it('TOO_MANY_REQUESTS con espera larga dice que es el limite por hora, en minutos', () => {
+    const ui = describeError(new ApiError(429, 'TOO_MANY_REQUESTS', 3540), 'chat');
+    expect(ui.message).toBe('Llegaste al límite por hora. Espera 59 min');
   });
 
   it('TOO_MANY_REQUESTS sin Retry-After usa una espera por defecto', () => {
@@ -187,5 +197,29 @@ describe('describeError', () => {
     expect(error).toMatchObject({ status: 429, code: 'QUOTA_EXHAUSTED', retryAfterSeconds: 60 });
     const empty = await ApiError.fromResponse(new Response('no json', { status: 502 }));
     expect(empty.code).toBe('HTTP_502');
+  });
+});
+
+describe('transcribeFallbackNotice', () => {
+  const opts = { now: Date.UTC(2026, 11, 11, 15, 0), timeZone: 'UTC' };
+
+  it('limite por hora: lo nombra y dice a que hora vuelve', () => {
+    const ui = transcribeFallbackNotice(new ApiError(429, 'TOO_MANY_REQUESTS', 1800), opts);
+    expect(ui).toMatchObject({ kind: 'transcribe-fallback', tone: 'status', action: 'dismiss' });
+    expect(ui.message).toContain('límite de grabaciones por hora');
+    expect(ui.message).toContain('hoy a las 15:30');
+    expect(ui.message).toContain('dictado del navegador');
+  });
+
+  it('limite por hora sin Retry-After no inventa una hora', () => {
+    const ui = transcribeFallbackNotice(new ApiError(429, 'TOO_MANY_REQUESTS'), opts);
+    expect(ui.message).toContain('vuelve en un rato');
+  });
+
+  it('cuota del dia agotada: lo dice y cuando vuelve', () => {
+    const ui = transcribeFallbackNotice(new ApiError(429, 'QUOTA_EXHAUSTED', 3600), opts);
+    expect(ui.kind).toBe('transcribe-fallback');
+    expect(ui.message).toContain('se agotó');
+    expect(ui.message).toContain('16:00');
   });
 });

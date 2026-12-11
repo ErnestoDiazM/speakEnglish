@@ -1,4 +1,5 @@
 import { MAX_SESSION_TURNS, type ErrorResponse } from '@speak/shared';
+import { formatWait } from '../format';
 
 /** Segundos de espera por defecto cuando un 429 no trae Retry-After legible. */
 const DEFAULT_COOLDOWN_SECONDS = 15;
@@ -67,6 +68,7 @@ type ErrorKind =
   | 'mic-denied'
   | 'mic-unavailable'
   | 'mic-silent'
+  | 'transcribe-fallback'
   | 'network'
   | 'unknown';
 
@@ -144,6 +146,54 @@ export function formatReturnTime(
   return 'más tarde';
 }
 
+/** Esperas cortas son rafagas ("vas muy rapido"); las largas, el limite por hora. */
+export function rateLimitMessage(seconds: number): string {
+  return seconds < 120
+    ? `Vas muy rápido. Espera ${formatWait(seconds)}`
+    : `Llegaste al límite por hora. Espera ${formatWait(seconds)}`;
+}
+
+const DICTATION_FALLBACK =
+  'Mientras, usaremos el dictado del navegador (puede enviar el audio a su proveedor). Toca para hablar otra vez.';
+
+/**
+ * Aviso cuando /api/transcribe responde 429 y se pasa al dictado del navegador: dice si fue el
+ * limite de grabaciones por hora o la cuota del dia, y cuando vuelve (segun `Retry-After`).
+ */
+export function transcribeFallbackNotice(error: ApiError, options: DescribeOptions = {}): UiError {
+  const retry = error.retryAfterSeconds;
+  const kind = kindOf(error);
+  // Tipo propio: 'rate-limit' o 'quota' activarian el contador o el bloqueo del chat.
+  const base = {
+    kind: 'transcribe-fallback' as const,
+    retryAfterSeconds: retry,
+    tone: 'status' as const,
+    action: 'dismiss' as const,
+  };
+  if (kind === 'quota' || kind === 'client-limit') {
+    return {
+      ...base,
+      message: `La transcripción gratuita de hoy se agotó. Vuelve ${formatReturnTime(retry, options)}. ${DICTATION_FALLBACK}`,
+    };
+  }
+  if (kind === 'rate-limit') {
+    const when =
+      retry === null
+        ? 'en un rato'
+        : retry < 120
+          ? `en ${formatWait(retry)}`
+          : formatReturnTime(retry, options);
+    return {
+      ...base,
+      message: `Llegaste al límite de grabaciones por hora. La transcripción vuelve ${when}. ${DICTATION_FALLBACK}`,
+    };
+  }
+  return {
+    ...base,
+    message: `La transcripción del servidor no está disponible ahora. ${DICTATION_FALLBACK}`,
+  };
+}
+
 /** Traduce cualquier error a un aviso en espanol. Nunca expone el `message` del servidor. */
 export function describeError(
   error: unknown,
@@ -179,7 +229,7 @@ export function describeError(
         tone: 'status',
         retryAfterSeconds: seconds,
         action: 'dismiss',
-        message: `Vas muy rápido. Espera ${seconds} s`,
+        message: rateLimitMessage(seconds),
       };
     }
     case 'audio-too-large':
@@ -239,6 +289,8 @@ export function describeError(
       return micError(kind);
     case 'network':
       return { ...base, action: 'retry', message: 'No pudimos conectar con la IA.' };
+    // 'transcribe-fallback' solo lo produce transcribeFallbackNotice; aqui no se alcanza.
+    case 'transcribe-fallback':
     case 'unknown':
       return { ...base, action: 'retry', message: 'Algo salió mal. Inténtalo de nuevo.' };
   }

@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, describeError, isAbortError, micError, type UiError } from '@/lib/api/errors';
+import {
+  ApiError,
+  describeError,
+  isAbortError,
+  micError,
+  transcribeFallbackNotice,
+  type UiError,
+} from '@/lib/api/errors';
 import { transcribeAudio } from '@/lib/api/transcribe';
 import type { InputSource } from '@/lib/exchange';
 import { useDictation } from './use-dictation';
@@ -52,14 +59,7 @@ export function useVoiceInput({ onResult, onNotice, onBeforeStart }: Options) {
         if (error instanceof ApiError && error.status === 429 && dictation.supported) {
           // Cuota o limite de transcripcion: se pasa al dictado del navegador y el alumno repite.
           setPreferDictation(true);
-          onNotice({
-            kind: 'quota',
-            tone: 'status',
-            action: 'dismiss',
-            retryAfterSeconds: null,
-            message:
-              'La transcripción del servidor no está disponible ahora. Usaremos el dictado del navegador (puede enviar el audio a su proveedor). Toca para hablar otra vez.',
-          });
+          onNotice(transcribeFallbackNotice(error));
         } else {
           onNotice(describeError(error, 'transcribe'));
         }

@@ -12,5 +12,11 @@ export function formatLocalTime(timestamp: number): string {
   }).format(timestamp);
 }
 
+/** Espera legible: "12 s" hasta 2 minutos; luego "59 min" (redondeado hacia arriba). */
+export function formatWait(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.ceil(totalSeconds));
+  return seconds < 120 ? `${seconds} s` : `${Math.ceil(seconds / 60)} min`;
+}
+
 /** Instante (epoch ms) dentro de `seconds` segundos. */
 export const afterSeconds = (seconds: number): number => Date.now() + seconds * 1000;
