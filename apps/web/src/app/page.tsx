@@ -5,8 +5,11 @@ import {
 } from '@/components/architecture-dialog';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
+import { CodeIcon } from '@/components/icons';
 import { PrivacyLink } from '@/components/privacy-link';
 import { SetupForm } from '@/components/setup-form';
+import { btnLink } from '@/components/ui';
+import { REPO_LINK_LABEL } from '@/lib/architecture-copy';
 import { REPO_URL } from '@/lib/config';
 import { HOME_NOTICE_BEFORE } from '@/lib/privacy-copy';
 import { parseLevel, parseScenario } from '@/lib/scenarios';
@@ -36,12 +39,9 @@ export default async function HomePage({
             {HOME_NOTICE_BEFORE} <PrivacyLink />.
           </p>
           {REPO_URL ? (
-            <a
-              href={REPO_URL}
-              rel="noopener noreferrer"
-              className="w-fit text-[0.9375rem] font-medium text-secondary underline underline-offset-4"
-            >
-              Ver código
+            <a href={REPO_URL} rel="noopener noreferrer" className={`${btnLink} w-fit`}>
+              <CodeIcon className="size-5" />
+              {REPO_LINK_LABEL}
             </a>
           ) : null}
         </section>

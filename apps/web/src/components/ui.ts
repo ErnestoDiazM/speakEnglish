@@ -14,3 +14,6 @@ export const chip = `${pill} shrink-0 whitespace-nowrap border border-outline bg
 /** Contenedor de pagina y columna de lectura (max. 720 px, alineada a la izquierda en desktop). */
 export const shell = 'mx-auto w-full max-w-6xl px-4 md:px-8';
 export const column = 'w-full max-w-[720px]';
+
+/** Enlace secundario con icono (p. ej. "Ver código en GitHub"): borde suave y texto verde. */
+export const btnLink = `${pill} border border-outline-variant bg-surface-container-lowest text-[0.9375rem] text-secondary hover:bg-surface-container-low`;
