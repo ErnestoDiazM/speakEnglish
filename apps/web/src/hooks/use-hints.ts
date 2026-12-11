@@ -45,7 +45,7 @@ export function useHints({ scenario, level, exchanges, demoStep }: Options) {
     if (current.demoStep !== null) {
       const hint =
         kind === 'next-idea'
-          ? DEMO_HINTS['next-idea'](current.demoStep)
+          ? DEMO_HINTS['next-idea'](current.scenario, current.demoStep)
           : DEMO_HINTS['how-to-say']();
       setState({ status: 'done', kind, hint });
       return;

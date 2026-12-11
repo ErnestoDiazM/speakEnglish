@@ -12,7 +12,7 @@ import { streamChat, type SessionCredentials, type TutorStreamer } from '@/lib/a
 import { rateLimitMessage, type ErrorAction, type UiError } from '@/lib/api/errors';
 import { createSession, deleteSession } from '@/lib/api/sessions';
 import { AudioStore } from '@/lib/audio-store';
-import { createDemoStreamer, DEMO_LABEL, DEMO_STEPS } from '@/lib/demo-script';
+import { createDemoStreamer, DEMO_LABEL, demoSteps } from '@/lib/demo-script';
 import { isPending, type InputSource } from '@/lib/exchange';
 import { afterSeconds, formatWait } from '@/lib/format';
 import { SUGGESTED_TURNS } from '@/lib/limits';
@@ -58,6 +58,7 @@ export function PracticeScreen({
 }: PracticeScreenProps) {
   const router = useRouter();
   const info = SCENARIO_INFO[scenario];
+  const demoScript = demoSteps(scenario);
 
   const [view, setView] = useState<'chat' | 'summary'>('chat');
   // Sesion de la API: perezosa, solo en memoria; el modo demo nunca la crea.
@@ -89,7 +90,7 @@ export function PracticeScreen({
   const demo = demoStreamer !== null;
 
   const [mode, setMode] = useState<'voice' | 'text'>(startInDemo ? 'text' : 'voice');
-  const [draft, setDraft] = useState(startInDemo ? (DEMO_STEPS[0]?.userLine ?? '') : '');
+  const [draft, setDraft] = useState(startInDemo ? (demoScript[0]?.userLine ?? '') : '');
   const [draftSource, setDraftSource] = useState<InputSource>('typed');
   const [helper, setHelper] = useState<string | null>(null);
   const [focusToken, setFocusToken] = useState(0);
@@ -124,7 +125,7 @@ export function PracticeScreen({
       speech.flush();
       setAnnouncement(`${info.character}: ${text}`);
       if (demoStreamer) {
-        const next = DEMO_STEPS[chat.exchanges.filter((e) => e.status === 'complete').length + 1];
+        const next = demoScript[chat.exchanges.filter((e) => e.status === 'complete').length + 1];
         if (next) setDraft(next.userLine);
       }
     },
@@ -181,7 +182,7 @@ export function PracticeScreen({
   const hints = useHints({ scenario, level, exchanges, demoStep: demo ? completedTurns : null });
   const hintCooldown = useCountdown(hints.cooldownUntil);
 
-  const demoFinished = demo && completedTurns >= DEMO_STEPS.length;
+  const demoFinished = demo && completedTurns >= demoScript.length;
   const sendBlockedReason = busy
     ? `Espera la respuesta de ${info.character}`
     : quotaBlocked
@@ -217,7 +218,7 @@ export function PracticeScreen({
     resetConversation();
     setDemoStreamer(() => createDemoStreamer());
     setMode('text');
-    setDraft(DEMO_STEPS[0]?.userLine ?? '');
+    setDraft(demoScript[0]?.userLine ?? '');
     setView('chat');
     requestFocus();
   }
