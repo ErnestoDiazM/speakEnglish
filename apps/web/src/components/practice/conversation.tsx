@@ -46,7 +46,7 @@ export function Conversation(props: ConversationProps) {
         </div>
       ) : null}
       {exchanges.map((exchange, index) => (
-        <div key={exchange.id} className="flex flex-col gap-6">
+        <div key={exchange.id} data-exchange={exchange.id} className="flex flex-col gap-6">
           <UserTurn
             exchange={exchange}
             onJump={focusById}

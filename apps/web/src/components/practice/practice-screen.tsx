@@ -406,7 +406,7 @@ export function PracticeScreen({
         />
       ) : (
         <>
-          <Transcript label="Conversación">
+          <Transcript label="Conversación" anchorId={exchanges.at(-1)?.id}>
             <Conversation
               exchanges={exchanges}
               info={info}
