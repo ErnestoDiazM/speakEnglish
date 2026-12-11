@@ -17,6 +17,8 @@
   --color-primary: #780026;
   --color-on-primary: #ffffff;
   --color-primary-container: #9f1239;
+  /* Tinte del vino para lo elegido y los bloques de paso (inicio). */
+  --color-primary-soft: #fbeef0;
   --color-secondary: #006a63;
   --color-secondary-container: #99efe5;
   --color-on-secondary-container: #006f67;
