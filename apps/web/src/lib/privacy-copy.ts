@@ -31,15 +31,17 @@ export const PRIVACY_PAGE_DESCRIPTION =
 export const HOME_NOTICE_BEFORE =
   'Demo gratuita, con cuota diaria. Antes de practicar te pedimos permiso para enviar tu voz y tu texto a proveedores de IA. No compartas datos personales. Todo el detalle está en la';
 
-export const CONSENT_TITLE =
-  'Acepto que mi voz y mi texto se envíen a proveedores de IA en Estados Unidos';
+export const CONSENT_TITLE = 'Acepto enviar mi voz y mi texto a IA en EE. UU.';
 export const CONSENT_HELP =
   'Groq transcribe y responde; Google y OpenRouter son respaldo. En su nivel gratuito pueden usar lo que envíes para mejorar sus modelos. El audio no se guarda.';
 export const CONSENT_ALREADY = 'Ya la aceptaste antes. Si la desmarcas, la retiras.';
 
-export const SAVE_TITLE = 'Guardar mis frases 7 días para el resumen con IA';
+export const SAVE_TITLE = 'Guardar mis frases 7 días para el resumen';
+export const REQUIRED_TAG = 'Obligatoria';
+export const OPTIONAL_TAG = 'Opcional';
+export const PRIVACY_DETAILS_SUMMARY = 'Qué implica';
 export const SAVE_HELP =
-  'Opcional. Si la dejas apagada, no se guarda nada en el servidor y el resumen final es uno básico, hecho en tu navegador. Si la activas, podrás borrar tus frases desde el resumen.';
+  'Guardar es opcional. Si lo dejas apagado, no se guarda nada en el servidor y el resumen final es uno básico, hecho en tu navegador. Si lo activas, podrás borrar tus frases desde el resumen.';
 
 export const PRIVACY_GROUP_LABEL = 'Privacidad';
 
@@ -271,7 +273,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
         type: 'list',
         items: [
           {
-            text: 'En la pantalla de inicio, desmarca la casilla «Acepto que mi voz y mi texto se envíen…».',
+            text: 'En la pantalla de inicio, desmarca la casilla «Acepto enviar mi voz y mi texto…».',
           },
           { text: 'O aquí mismo, con el botón de abajo.' },
         ],

@@ -3,14 +3,17 @@
 import { LEVELS, SCENARIOS, type Level, type Scenario } from '@speak/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type Ref } from 'react';
 import { useConsent, useSaveTextChoice } from '@/hooks/use-consent';
 import {
   CONSENT_ALREADY,
   CONSENT_HELP,
   CONSENT_TITLE,
   DEMO_LINK_LABEL,
+  OPTIONAL_TAG,
+  PRIVACY_DETAILS_SUMMARY,
   PRIVACY_GROUP_LABEL,
+  REQUIRED_TAG,
   SAVE_HELP,
   SAVE_TITLE,
   START_HINT_BLOCKED,
@@ -34,48 +37,59 @@ const rowFocus =
   'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-on-surface';
 
 interface PrivacyCheckboxProps {
-  id: string;
   title: string;
-  help: ReactNode;
+  tag: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  describedBy: string;
+  required?: boolean;
+  /** Resalta el cuadro cuando se intento empezar sin marcar la casilla obligatoria. */
+  flagged?: boolean;
   inputRef?: Ref<HTMLInputElement>;
-  className?: string;
 }
 
-/** Fila de casilla de ancho completo: el cuadro visual es decorativo, el input real va sr-only. */
+/**
+ * Casilla de una linea. El input real va sr-only; el cuadro y el tick son decorativos y la
+ * animacion (cuadro que se contrae, tick que se dibuja) vive en `.check-mark` de globals.css.
+ */
 function PrivacyCheckbox({
-  id,
   title,
-  help,
+  tag,
   checked,
   onChange,
+  describedBy,
+  required = false,
+  flagged = false,
   inputRef,
-  className = '',
 }: PrivacyCheckboxProps) {
   return (
     <label
-      className={`group flex cursor-pointer items-start gap-4 p-4 transition-state hover:bg-surface-container-low ${rowFocus} ${className}`}
+      className={`check-row flex min-h-11 cursor-pointer items-center gap-3 rounded-fragment px-2 transition-state hover:bg-surface-container-low ${rowFocus}`}
     >
       <input
         ref={inputRef}
         type="checkbox"
         checked={checked}
+        required={required}
         onChange={(event) => onChange(event.target.checked)}
-        aria-describedby={`${id}-help`}
+        aria-describedby={describedBy}
         className="sr-only"
       />
-      <span
-        aria-hidden="true"
-        className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-fragment border-2 border-outline group-has-checked:border-primary group-has-checked:bg-primary"
-      >
-        <CheckIcon className="hidden size-5 text-on-primary group-has-checked:block" />
+      <span aria-hidden="true" className={`check-mark ${flagged ? 'check-mark-flagged' : ''}`}>
+        <span className="check-square" />
+        <svg viewBox="0 0 24 24" fill="none" focusable="false" className="check-tick">
+          <path d="m5 12.5 4.5 4.5L19 7.5" pathLength={1} />
+        </svg>
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-title font-semibold">{title}</span>
-        <span id={`${id}-help`} className="text-[0.9375rem] text-on-surface-variant">
-          {help}
-        </span>
+      <span className="min-w-0 flex-1 text-base font-medium">{title}</span>
+      {/* Con `required` el lector ya anuncia "obligatorio": la etiqueta visible no se repite. */}
+      <span
+        aria-hidden={required || undefined}
+        className={`type-label shrink-0 normal-case tracking-normal ${
+          required ? 'text-primary' : 'text-on-surface-variant'
+        }`}
+      >
+        {tag}
       </span>
     </label>
   );
@@ -129,7 +143,7 @@ export function SetupForm({
   }
 
   return (
-    <form onSubmit={start} className="flex flex-col gap-8">
+    <form onSubmit={start} noValidate className="flex flex-col gap-8">
       <div role="radiogroup" aria-labelledby="scenario-title" className="flex flex-col gap-3">
         <h2 id="scenario-title" className="type-label text-on-surface-variant">
           Situación
@@ -190,35 +204,40 @@ export function SetupForm({
         </p>
       </div>
 
-      <fieldset className="flex min-w-0 flex-col gap-3">
-        <legend className="type-label mb-3 text-on-surface-variant">{PRIVACY_GROUP_LABEL}</legend>
-        <div
-          className={`overflow-hidden rounded-card bg-surface-container-lowest ${
-            pressedWithoutConsent && blocked ? 'border-2 border-primary' : 'border border-outline'
-          }`}
-        >
-          <PrivacyCheckbox
-            id="consent"
-            title={CONSENT_TITLE}
-            help={
-              <>
-                {CONSENT_HELP} <PrivacyLink />
-                {consent.granted && !grantedNow ? ` ${CONSENT_ALREADY}` : null}
-              </>
-            }
-            checked={consent.granted}
-            onChange={changeConsent}
-            inputRef={consentInput}
-          />
-          <PrivacyCheckbox
-            id="save-text"
-            title={SAVE_TITLE}
-            help={SAVE_HELP}
-            checked={saveText}
-            onChange={setSaveText}
-            className="border-t border-outline-variant"
-          />
-        </div>
+      <fieldset className="flex min-w-0 flex-col gap-1">
+        <legend className="type-label mb-2 text-on-surface-variant">{PRIVACY_GROUP_LABEL}</legend>
+        <PrivacyCheckbox
+          title={CONSENT_TITLE}
+          tag={REQUIRED_TAG}
+          checked={consent.granted}
+          onChange={changeConsent}
+          describedBy="consent-help"
+          required
+          flagged={pressedWithoutConsent && blocked}
+          inputRef={consentInput}
+        />
+        <PrivacyCheckbox
+          title={SAVE_TITLE}
+          tag={OPTIONAL_TAG}
+          checked={saveText}
+          onChange={setSaveText}
+          describedBy="save-text-help"
+        />
+        <details className="px-2 text-[0.875rem] text-on-surface-variant">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 font-medium text-secondary underline underline-offset-4">
+            {PRIVACY_DETAILS_SUMMARY}
+          </summary>
+          <div className="flex flex-col gap-2 pb-2">
+            <p id="consent-help">
+              {CONSENT_HELP}
+              {consent.granted && !grantedNow ? ` ${CONSENT_ALREADY}` : null}
+            </p>
+            <p id="save-text-help">{SAVE_HELP}</p>
+            <p>
+              <PrivacyLink />
+            </p>
+          </div>
+        </details>
       </fieldset>
 
       <div className="flex flex-col gap-3">
