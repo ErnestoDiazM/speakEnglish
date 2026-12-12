@@ -179,3 +179,9 @@ export const CheckCircleIcon = (p: IconProps) => (
     <path d="m8.5 12.5 2.5 2.5 4.5-5" />
   </Icon>
 );
+
+export const ArrowUpRightIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 17 17 7M8 7h9v9" />
+  </Icon>
+);
