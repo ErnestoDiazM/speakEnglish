@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Footer } from '@/components/footer';
+import { DevelopedBy } from '@/components/developed-by';
 import { Header } from '@/components/header';
 import { WithContact } from '@/components/privacy-link';
 import { column, shell } from '@/components/ui';
@@ -60,7 +61,9 @@ function Block({ block }: { block: PrivacyBlock }) {
 export default function PrivacyPage() {
   return (
     <>
-      <Header />
+      <Header>
+        <DevelopedBy />
+      </Header>
       <main className={`${shell} py-10 md:py-16`}>
         <div className={column}>
           <h1 className="font-display text-display text-on-surface">{PRIVACY_TITLE}</h1>
