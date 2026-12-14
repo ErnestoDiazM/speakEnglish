@@ -44,7 +44,7 @@ Hallazgos y ajustes mínimos **[D]**:
 - **Instrument Sans** (variable 400-700): UI, texto del alumno, labels.
 - **Spline Sans Mono** (400, 500): contadores ("TURNO 2 DE 8", "0:12 / 0:30"), `font-variant-numeric: tabular-nums`.
 - Variables `--font-display`, `--font-ui`, `--font-mono` mapeadas en `@theme`.
-- Escala (desktop/móvil, px): display 44/32 (lh 1.1) · headline-lg 34/26 (frase del tutor, lh 1.25) · headline-md 26 · title 20/16 (600) · body 18/15 (lh 1.5, máx. 65 ch) · label 14/12 (500, mayúsculas, tracking 0.08em). **[D]** Si la respuesta del tutor supera ~160 caracteres baja a headline-md (26) para que 3-4 oraciones no ocupen la pantalla.
+- Escala (desktop/móvil, px): display 44/32 (lh 1.1) · headline-lg 34/26 (frase del tutor, lh 1.25) · headline-md 26 · title 20/16 (600) · body 18/15 (lh 1.5, máx. 65 ch) · label 14/12 (500, sentence case, tracking 0; los ejemplos de labels escritos en mayúsculas en este documento se muestran en sentence case). **[D]** Si la respuesta del tutor supera ~160 caracteres baja a headline-md (26) para que 3-4 oraciones no ocupen la pantalla.
 
 ### Espaciado, radios, sombras, motion
 
@@ -69,7 +69,7 @@ Rutas **[D]**: `/` (preparar) y `/practica?escenario=…&nivel=…` (conversaci�
 ### 3.1 `/` Preparar
 
 - Cabecera sticky igual a la de `/practica` (marca "arIA", borde inferior) sin nivel ni "Terminar".
-- Desktop: dos columnas 5/7. Izquierda: display "Habla inglés en voz alta." y una línea ("Elige una situación. El personaje responde en inglés y te corrige en español."), más nota de privacidad. Derecha: lista de escenarios y nivel. Móvil: una columna, CTA sticky.
+- Desktop: dos columnas 5/7. Izquierda: display "Habla inglés en voz alta" y una línea ("Elige una situación. El personaje responde en inglés y te corrige en español."), más nota de privacidad. Derecha: lista de escenarios y nivel. Móvil: una columna, CTA sticky.
 - Escenarios: 4 filas (radio 20, borde `control-border`, avatar monograma 44, nombre en title, una línea de descripción, "Sam · gerente de contratación"). Son `role="radiogroup"` con inputs nativos visualmente ocultos. Seleccionada: borde 2 px `primary`, fondo blanco, check; no solo color. Nombres: Entrevista de trabajo, En el restaurante, Charla casual, Reunión técnica.
 - Nivel: 3 chips pill radio (A2, B1, C1) con la descripción del seleccionado en una línea ("B1 · Intermedio: frases completas, vocabulario cotidiano").
 - Preselección: Charla casual + B1. CTA pill primary "Empezar a practicar". Pie: "Demo gratuita con cuota diaria. No compartas datos personales." y "Ver código" (solo cuando exista la URL del repo).

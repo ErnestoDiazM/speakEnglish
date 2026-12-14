@@ -90,11 +90,11 @@ export function ArchitectureCard() {
       type="button"
       aria-haspopup="dialog"
       onClick={(event) => open(event.currentTarget)}
-      className="flex w-full items-start gap-3 rounded-card border border-primary bg-surface-container-low p-4 text-left transition-state hover:bg-surface-container-lowest"
+      className="flex w-full items-start gap-3 rounded-card border border-outline bg-surface-container-low p-4 text-left transition-state hover:bg-surface-container-lowest"
     >
       <LayersIcon className="mt-0.5 size-6 shrink-0 text-primary" />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-title font-semibold text-primary">{RECRUITER_CARD_TITLE}</span>
+        <span className="text-title font-semibold text-on-surface">{RECRUITER_CARD_TITLE}</span>
         <span className="text-[0.9375rem] text-on-surface-variant">{RECRUITER_CARD_TEXT}</span>
       </span>
       <ArrowDownIcon className="mt-0.5 size-5 shrink-0 -rotate-90 text-primary" />
